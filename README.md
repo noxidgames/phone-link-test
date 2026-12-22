@@ -1,3 +1,6 @@
 # Phone Link Test
 
-A tiny test page for linking two phones on a WiFi hotspot. Temporary; will be deleted after the test.
+Temporary test pages for linking two phones on the same Wi-Fi.
+
+- `/` the bare two-dot link test.
+- `/duel/` a two-player mech duel played between two phones on the same Wi-Fi.
