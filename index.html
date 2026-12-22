@@ -16,12 +16,16 @@ video{width:100%;border-radius:8px;background:#000}textarea{width:100%;height:60
 <div id="step" class="box" style="display:none"><div id="msg"></div><div id="qr"></div><video id="vid" style="display:none"></video>
 <button id="bScan" class="alt" style="display:none">Scan their code</button>
 <details><summary class="dim">Camera not working? Paste code instead</summary><textarea id="paste" placeholder="Paste their code"></textarea><button id="bPaste" class="alt">Use pasted code</button><textarea id="mine" readonly></textarea></details></div>
+<div class="box"><b>What is happening</b> <span class="dim">(send Chris a screenshot of this)</span><div id="diag" class="dim"></div></div>
 <div id="live" class="box" style="display:none"><div id="stat"></div><div id="pad"></div><div id="log" class="dim"></div></div>
 <script src="vendor/qrcode.js"></script><script src="vendor/jsqr.js"></script>
 <script type="module">
 import { Peer, openCamera, scan, candidateTypes } from './link.js';
 const $ = id => document.getElementById(id);
 const info = [];
+const t0 = Date.now(), dl = [];
+function dlog(t) { dl.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + t); $('diag').innerHTML = dl.slice(-25).map(x => /error|failed|NONE|lost/i.test(x) ? `<span class=bad>${x}</span>` : x).join('<br>'); }
+info.push('Online now: ' + (navigator.onLine ? 'yes' : 'no'));
 info.push('Secure page: ' + (isSecureContext ? 'yes' : 'NO (camera and links need https)'));
 info.push('QR scanner: ' + ('BarcodeDetector' in window ? 'built-in' : 'jsQR'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { info.push('Offline ready: YES'); show(); }).catch(() => { info.push('Offline ready: NO'); show(); });
@@ -41,18 +45,20 @@ function scanNow() {
 async function onCode(code) {
   try {
     $('vid').style.display = 'none';
-    if (role === 'host') { msg('Connecting...'); await peer.finish(code); }
-    else { msg('Making your reply code...'); showQR(await peer.answer(code)); msg('<b>Now show this to the HOST.</b> Host scans it.'); }
+    if (role === 'host') { msg('Connecting...'); dlog('Got their reply code, connecting'); await peer.finish(code); }
+    else { dlog('Got the host code'); msg('Making your reply code...'); showQR(await peer.answer(code)); { const c = candidateTypes(peer.sdp); if (!c.some(x => x.type === 'host')) dlog('ERROR: this phone found NO local address.'); } msg('<b>Now show this to the HOST.</b> Host scans it.'); }
   } catch (e) { msg('<span class=bad>Bad code: ' + e.message + '</span>'); }
 }
 async function begin(r) {
   role = r; $('start').style.display = 'none'; $('step').style.display = 'block';
   msg('Asking for camera (say Allow)...'); stream = await openCamera();
   info.push('Camera: ' + (stream ? 'allowed' : 'NO (blocked)')); show();
-  peer = new Peer(); wire();
+  dlog('Role: ' + r + '. Camera ' + (stream ? 'allowed' : 'BLOCKED (addresses may be hidden)'));
+  peer = new Peer(dlog); wire();
+  setTimeout(() => { if (peer.pc.connectionState !== 'connected') dlog('Still not connected after 20s. ICE: ' + peer.pc.iceConnectionState + '. Host: did you scan THEIR code?'); }, 20000);
   if (r === 'host') {
-    msg('Making code...'); const code = await peer.offer(); showQR(code);
-    const c = candidateTypes(peer.sdp); info.push('Addresses shared: ' + c.map(x => x.addr + (x.local ? ' (hidden)' : '')).join(', ')); show();
+    msg('Making code...'); dlog('Making host code'); const code = await peer.offer(); showQR(code);
+    const c = candidateTypes(peer.sdp); if (!c.some(x => x.type === 'host')) dlog('ERROR: this phone found NO local address. Its hotspot network is probably hidden from the browser.'); info.push('Addresses shared: ' + c.map(x => x.addr + (x.local ? ' (hidden)' : '')).join(', ')); show();
     msg('<b>1.</b> Friend: tap JOINING and scan this.<br><b>2.</b> Then tap Scan below and scan their reply.'); $('bScan').style.display = 'block';
   } else { msg('Scan the HOST\'s code.'); scanNow(); }
 }

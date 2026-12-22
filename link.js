@@ -28,9 +28,15 @@ export function candidateTypes(sdp) {
   return [...sdp.matchAll(/a=candidate:\S+ \d+ \w+ \d+ (\S+) (\d+) typ (\w+)/g)].map(m => ({ addr: m[1], type: m[3], local: m[1].endsWith('.local') }));
 }
 
+function log_(p, t) { p.log(t); }
 export class Peer {
-  constructor() { this.pc = new RTCPeerConnection({ iceServers: [] }); this.onmessage = null; this.onstate = null; this.ready = new Promise(r => this._ready = r);
-    this.pc.onconnectionstatechange = () => this.onstate && this.onstate(this.pc.connectionState); }
+  constructor(log = () => {}) { this.log = log; this.pc = new RTCPeerConnection({ iceServers: [] }); this.onmessage = null; this.onstate = null; this.ready = new Promise(r => this._ready = r);
+    this.pc.onconnectionstatechange = () => { log('Connection: ' + this.pc.connectionState); this.onstate && this.onstate(this.pc.connectionState); };
+    this.pc.oniceconnectionstatechange = () => log('ICE: ' + this.pc.iceConnectionState);
+    this.pc.onicegatheringstatechange = () => log('Gathering: ' + this.pc.iceGatheringState);
+    this.pc.onicecandidate = e => e.candidate && e.candidate.candidate && log('My address: ' + e.candidate.candidate.split(' ').slice(4, 5) + ' ' + e.candidate.candidate.split(' ').slice(6, 8).join(' '));
+    this.pc.onicecandidateerror = e => log('Address error: ' + (e.errorText || e.errorCode) + ' ' + (e.address || '')); }
+  _logRemote(sdp) { const c = candidateTypes(sdp); log_(this, 'Their code has ' + c.length + ' address(es): ' + (c.map(x => x.addr + ' ' + x.type).join(', ') || 'NONE')); }
   _wire(dc) { this.dc = dc; dc.onopen = () => this._ready(); dc.onmessage = e => this.onmessage && this.onmessage(e.data); dc.onclose = () => this.onstate && this.onstate('closed'); }
   send(s) { if (this.dc && this.dc.readyState === 'open') this.dc.send(s); }
   close() { this.pc.close(); }
@@ -43,12 +49,13 @@ export class Peer {
   // Guest: take the host's code, make the reply code.
   async answer(code) {
     this.pc.ondatachannel = e => this._wire(e.channel);
-    await this.pc.setRemoteDescription({ type: 'offer', sdp: await unpack(code) });
+    const osdp = await unpack(code); this._logRemote(osdp);
+    await this.pc.setRemoteDescription({ type: 'offer', sdp: osdp });
     await this.pc.setLocalDescription(await this.pc.createAnswer()); await gathered(this.pc);
     this.sdp = this.pc.localDescription.sdp; return pack(this.sdp);
   }
   // Host: take the guest's reply.
-  async finish(code) { await this.pc.setRemoteDescription({ type: 'answer', sdp: await unpack(code) }); }
+  async finish(code) { const asdp = await unpack(code); this._logRemote(asdp); await this.pc.setRemoteDescription({ type: 'answer', sdp: asdp }); }
 }
 
 // Scan a QR from a camera stream. Uses the phone's built-in detector when there is one, else jsQR.
