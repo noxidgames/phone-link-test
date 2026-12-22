@@ -2435,7 +2435,7 @@ function netApply(s){const Sm=DM.S;if(!DM.on||!s||!Array.isArray(s.P)||s.P.lengt
  const ai=new Set(s.a.map(a=>a[0]));Sm.atk=Sm.atk.filter(a=>ai.has(a.id));
  for(const q of s.a){let a=Sm.atk.find(x=>x.id===q[0]);
   if(!a){a=Sm.makeAtk(KI[q[1]],q[2],q[3],q[5].slice(),q[6]);a.id=q[0];a.pw=q[4];Sm.atk.push(a)}
-  else if(Math.abs(a.t-q[3])>.15)a.t=q[3];
+  else{if(Math.abs(a.t-q[3])>.15)a.t=q[3];a.g=q[5].slice()}
   a.hit=!!q[7];a.dd=q[8].slice();a.done=!!q[9]}}
 function netGuestAdvance(dt){const Sm=DM.S,I=DM.my,D=Sm.D;
  if(Sm.phase==='go')Sm.t+=dt;else{NET.li=null;if(Sm.phase==='ready')Sm.rdy-=dt}
@@ -2472,7 +2472,7 @@ const DUEL={
  COST:60,CHARGE:2.2,CHARGE_CAP:1.3,LOCK:1.0,   // one meter; only hits that connect fill it
  CLOSE:13,FAR:25,                        // under CLOSE the button is a smash, over FAR it is rockets, in between a laser sweep
  SMASH:{dmg:30,warn:.5,r:7,off:8},
- LASER:{dmg:22,warn:.6,sweep:.8,half:.33,len:46,w:2.8},
+ LASER:{dmg:18,warn:.8,lock:.25,sweep:.8,half:.36,len:46,w:2.8},
  ROCKET:{dmg:11,r:5.5,at:[1,1.3,1.6],lead:[0,.4,.8]}
 };
 const PARTY={body:8.4,head:10.4,arm:8.6,legs:3.4},AIMS=['body','head','armL','armR','legs'];
@@ -2538,7 +2538,8 @@ function DuelSim(opt={}){
   for(let k=S.bolts.length-1;k>=0;k--){const b=S.bolts[k];b.t+=dt;if(b.t>=b.at){boltHit(b);S.bolts.splice(k,1)}}
   for(let k=S.atk.length-1;k>=0;k--){const a=S.atk[k],op=S.P[a.to],me=S.P[a.from];a.t+=dt;
    if(a.k==='smash'){if(!a.done&&a.t>=a.warn){a.done=true;const hit=Math.hypot(op.x-a.g[0],op.z-a.g[1])<a.g[2]+D.HALF*.4;if(hit)hurt(a,a.to,D.SMASH.dmg*a.pw,op.x,op.z);else ev.push({k:'amiss',i:a.from,a:'smash'});ev.push({k:'boom',x:a.g[0],z:a.g[1],r:a.g[2],i:a.from,j:a.to,hit,big:true})}}
-   else if(a.k==='laser'){const L=D.LASER;if(a.t>=L.warn&&a.t<=L.warn+L.sweep){const u=(a.t-L.warn)/L.sweep,ang=a.g[2]+a.dir*(-L.half+2*L.half*u),qx=op.x-a.g[0],qz=op.z-a.g[1],ql=Math.hypot(qx,qz);a.bang=ang;
+   else if(a.k==='laser'){const L=D.LASER;if(a.t<L.warn-L.lock){a.g[0]=me.x;a.g[1]=me.z;a.g[2]=Math.atan2(op.x-me.x,op.z-me.z)}
+    if(a.t>=L.warn&&a.t<=L.warn+L.sweep){const u=(a.t-L.warn)/L.sweep,ang=a.g[2]+a.dir*(-L.half+2*L.half*u),qx=op.x-a.g[0],qz=op.z-a.g[1],ql=Math.hypot(qx,qz);a.bang=ang;
      let df=Math.atan2(qx,qz)-ang;df=Math.atan2(Math.sin(df),Math.cos(df));if(!a.hit&&ql<L.len&&Math.abs(df)*ql<L.w/2+D.HALF*.5){a.hit=true;hurt(a,a.to,L.dmg*a.pw,op.x,op.z)}}
     else a.bang=undefined}
    else{for(let n=0;n<3;n++){if(!a.dd[n]&&a.t>=D.ROCKET.at[n]){a.dd[n]=1;const x=a.g[n*2],z=a.g[n*2+1],hit=Math.hypot(op.x-x,op.z-z)<D.ROCKET.r+D.HALF*.4;if(hit)hurt(a,a.to,D.ROCKET.dmg*a.pw,x,z);else ev.push({k:'amiss',i:a.from,a:'rocket'});ev.push({k:'boom',x,z,r:D.ROCKET.r,i:a.from,j:a.to,hit,big:false})}}}
@@ -2686,7 +2687,7 @@ function visStep(dt){const Sm=DM.S;
   else if(a.k==='rocket'){v.zs.forEach(q=>{const n=q.n,at=DUEL.ROCKET.at[n],u=clamp((a.t-(at-1))/1,0,1);q.g.visible=!a.dd[n];q.o.visible=!a.dd[n]&&u>0&&u<1;
     const pu=.5+.5*Math.sin(a.t*(10+a.t*14));q.rm.opacity=.35+pu*.65;q.fm.opacity=.2+a.t/at*.4;q.inn.scale.setScalar(RING_R*(1.75-.75*clamp(a.t/at,0,1)));q.g.rotation.y=a.t*1.1;
     if(q.o.visible){if(!q.m0){q.m0=gunMuz(a.from,n,new T.Vector3())}const m=q.m0,x=a.g[n*2],z=a.g[n*2+1],p=q.o.position,pp=_pv.copy(p);p.set(m.x+(x-m.x)*u,m.y+Math.sin(Math.PI*u)*18*(1-u*.2)-u*m.y,m.z+(z-m.z)*u);pp.copy(p).sub(pp);q.o.lookAt(_v1.copy(p).add(pp.lengthSq()>1e-6?pp:_v2.set(0,-1,0)));FX.now(FX.GL,p.x,p.y,p.z,2.4,1,.5,.2,.55);if(Math.random()<dt*50)FX.smoke(p.x,p.y,p.z,.5,.3,.3,.45);FX.now(FX.FE,p.x,p.y,p.z,3+Math.random(),1,.75,.4,1)}})}
-  else{const L=DUEL.LASER;if(a.t<L.warn){v.strip.material.opacity=.12+.2*(.5+.5*Math.sin(a.t*20))}
+  else{const L=DUEL.LASER;if(a.t<L.warn){const gg=v.strip.geometry.attributes.position;v.strip.geometry.dispose();S.remove(v.strip);v.strip=dWedge(a.g[0],a.g[1],a.g[2],L.half,v.len);v.strip.material.opacity=a.t<L.warn-L.lock?.14+.1*Math.sin(a.t*12):.18+.2*(.5+.5*Math.sin(a.t*40))}
    else{v.strip.material.opacity=Math.max(0,.3-(a.t-L.warn)*.4);const ang=a.bang;v.beam.visible=ang!==undefined;
     if(v.beam.visible){const mp=gunMuz(a.from,0,_v3),ex=a.g[0]+Math.sin(ang)*v.len,ez=a.g[1]+Math.cos(ang)*v.len,ey=.4,len=Math.hypot(ex-mp.x,ey-mp.y,ez-mp.z);v.beam.position.set((ex+mp.x)/2,(ey+mp.y)/2,(ez+mp.z)/2);v.beam.scale.set(1,1,len);v.beam.lookAt(ex,ey,ez);v.beam.updateMatrixWorld();
      for(let s=.15;s<1;s+=.28){_v1.set(mp.x+(ex-mp.x)*s,ey+.4,mp.z+(ez-mp.z)*s);FX.now(FX.GL,_v1.x,_v1.y,_v1.z,5+Math.random()*2,1,.2,.2,.8);FX.now(FX.FE,_v1.x,_v1.y+.1,_v1.z,3+Math.random()*2,1,.8,.7,.9)}
