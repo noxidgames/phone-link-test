@@ -2200,20 +2200,29 @@ const V_l=k=>muzzle(k,_v4);
 {const st=document.createElement('style');st.textContent=`#fps{position:fixed;left:8px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px);font:600 10px/1.5 var(--head);color:var(--green);text-shadow:1px 1px 0 #000;pointer-events:none;z-index:6;white-space:pre}
 body.garage #fps{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 8px)}#trialSheet .row{margin-top:6px}#trialSheet button{font-size:9px;min-height:42px;padding:6px 4px}#trialSheet .pri{font-size:13px;min-height:50px}
 #trialSheet .pick{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin-top:6px;align-items:stretch}#trialSheet .pick div{display:grid;align-content:center;text-align:center;background:rgba(255,255,255,.05);border-radius:6px;font:600 12px/1.25 var(--head);padding:4px}#trialSheet .pick small{font:400 11px/1.2 var(--body,inherit);opacity:.65}
-#loading{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,5,8,.93);z-index:30;color:#fff;font:700 14px var(--head);letter-spacing:.12em}#loading.on{display:grid}#loading i{display:block;height:3px;margin-top:10px;background:linear-gradient(90deg,transparent,var(--green),transparent);background-size:50% 100%;animation:ld 1s linear infinite}@keyframes ld{from{background-position:-60% 0}to{background-position:160% 0}}`;document.head.append(st);
+#loading{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,5,8,.93);z-index:30;color:#fff;font:700 14px var(--head);letter-spacing:.12em}#loading.on{display:grid}#loading i{display:block;height:3px;margin-top:10px;background:linear-gradient(90deg,transparent,var(--green),transparent);background-size:50% 100%;animation:ld 1s linear infinite}@keyframes ld{from{background-position:-60% 0}to{background-position:160% 0}}
+@media (min-aspect-ratio:1/1){#trialSheet,#s-res .sheet{left:auto!important;right:max(8px,env(safe-area-inset-right));top:8px;bottom:8px!important;margin:0;width:min(46vw,400px);max-height:none!important}#s-trial .top{right:calc(min(46vw,400px) + 16px);max-width:none}}`;document.head.append(st);
  const d=document.createElement('div');d.className='scr';d.id='s-trial';d.style.inset='0';d.innerHTML='<div class="top" style="text-align:center;pointer-events:none"><h1 style="font-size:15px;line-height:1.3" id="trialName"></h1><div class="muted" style="font-size:13px" id="trialTag"></div></div><div class="sheet" id="trialSheet" style="max-height:52vh"></div>';document.body.append(d);
  const f=document.createElement('div');f.id='fps';document.body.append(f);scrs.push('trial')}
+/* the glow and film colour cost the most, so a slow phone loses them first (src/realism fills these in) */
+let setLens=()=>{},easeOff=()=>false,tooSlow=false;
+/* phone on its side: the menu stands on the right, so the mech moves over to the left */
+function sideView(on){const w=host.clientWidth,h=host.clientHeight;if(on&&w>=h)cam.setViewOffset(w,h,Math.min(w*.46,400)/2,0,w,h);else if(cam.view){cam.clearViewOffset();cam.aspect=w/h;cam.updateProjectionMatrix()}}
+{const s0=step;step=(dt,t)=>{s0(dt,t);sideView(mode!=='fight'&&['s-trial','s-res'].some(i=>$(i).classList.contains('on')))}}
+/* LOW, MID and ULTRA are three separate builds (src/looks/loader.js); the menu picks travel with the reload */
+const LK=window.SCLOOK,lookState=()=>[G.chassis||'bruiser',foe,arenaD,kit,G.paint||0].join('.');
+const lookRow=()=>LK?`<div class="row" role="group" aria-label="Graphics">${LK.NAMES.map(n=>`<button data-act="tGfx" data-i="${n}" class="${LK.cur===n?'sel':''}">${n.toUpperCase()}</button>`).join('')}</div>`:'';
 const FPS=(()=>{let last=0,n=0,t0=0,cur=0,on=false,secs=[],lowT=0,cap=1.75;
  const want=()=>Math.min(devicePixelRatio||1,LOOK.sharp?cap:1.25);
  function res(){if(pixI)return;R.setPixelRatio(want());R.setSize(host.clientWidth,host.clientHeight,false)}
  new ResizeObserver(res).observe(host);
  function tick(now){requestAnimationFrame(tick);if(document.hidden){t0=now;n=0;return}n++;if(now-t0>=1000){cur=Math.round(n*1000/(now-t0));if(now-t0<1600){if(on)secs.push(cur);
     // protect the fight: if it runs slow for 3 seconds, draw fewer pixels
-    lowT=cur<42?lowT+1:0;if(on&&lowT>=3&&LOOK.sharp&&cap>1){cap=Math.max(1,cap-.25);lowT=0;res()}else if(on&&lowT>=4&&LOOK.sharp){LOOK.sharp=false;lowT=0;applyDetail()}}
+    lowT=cur<42?lowT+1:0;if(on&&lowT>=2&&LOOK.sharp&&easeOff()){lowT=0}else if(on&&lowT>=3&&LOOK.sharp&&cap>1){cap=Math.max(1,cap-.25);lowT=0;res()}else if(on&&lowT>=4&&LOOK.sharp){LOOK.sharp=false;lowT=0;tooSlow=true;applyDetail()}}
    n=0;t0=now;$('fps').textContent='FPS '+cur+'\n'+want().toFixed(2)+'x'}}
  requestAnimationFrame(tick);
  return{res,begin(){secs=[];on=true},end(){on=false},stats(){const s=secs.slice(1);if(!s.length)return null;return{avg:Math.round(s.reduce((a,b)=>a+b,0)/s.length),low:Math.min(...s),px:want()}}}})();
-const KITS=[['STARTER',[['blaster',1],null,null,null]],['MID',[['blaster',2],['slug',1],['armour',1],['mobility',1]]],['HEAVY',[['slug',3],['blaster',3],['rocket',3],['arc',3]]],['BOLT-ONS',[['rocket',2],['arc',2],['armour',2],['earner',2]]]];
+const KITS=[['STARTER',[['blaster',1],null,null,null]],['MEDIUM',[['blaster',2],['slug',1],['armour',1],['mobility',1]]],['HEAVY',[['slug',3],['blaster',3],['rocket',3],['arc',3]]],['BOLT-ONS',[['rocket',2],['arc',2],['armour',2],['earner',2]]]];
 let kit=1,arenaD=1,foe=8;const runs=[],TIERN=['EASY','STANDARD','HARD','DEADLY','FINAL BOSS'];
 function setKit(i){kit=i;const mk=q=>q&&{type:q[0],lvl:q[1],paid:0,val:COST[q[0]].slice(0,q[1]).reduce((a,b)=>a+b,0)};G.slots=KITS[i][1].map(mk);G.hpLoss=0;G.bill=0;G.wounds=[];G.ejects=3;G.cash=0;G.done=false;applyMyLoadout()}
 const slotTxt=()=>KITS[kit][1].map(q=>q?SHORT[q[0]]+' '+q[1]:'').filter(Boolean).join(' + ');
@@ -2221,30 +2230,34 @@ const foeName=()=>RDX[foe]?RDX[foe].name:'';
 /* nothing from the arena floor or air may follow the mech into the garage */
 function sweep(){SCRAP.clear();BURN.clear();CHIPS.clear();CASES.clear();CHIPS.step(0);CASES.step(0);FX.clear();shock.visible=false}
 function trialMenu(){
+ if(LK&&tooSlow&&LK.slower(lookState()))return;
  sweep();if(NM)MARKS.clear(NM);if(NR)MARKS.clear(NR);G.day=arenaD;if(NM)NM.reset();if(NR)NR.reset();mode='garage';
  const pick=(a,big,small)=>`<div class="pick"><button data-act="${a}" data-i="-1" aria-label="Previous">◀</button><div>${big}<small>${small}</small></div><button data-act="${a}" data-i="1" aria-label="Next">▶</button></div>`;
  $('trialName').textContent=viewR?foeName():CHA().n;$('trialTag').textContent=viewR?TIERN[foe/3|0]+' rival':slotTxt().toLowerCase();
  $('trialSheet').innerHTML=`<button class="pri" data-act="tGo" style="width:100%">FIGHT</button>${pick('tMe',CHA().n,'your mech')}${pick('tFoe',foeName(),TIERN[foe/3|0].toLowerCase()+' rival')}${pick('tArena',ARN[arenaD-1],'arena')}
  <div class="row">${KITS.map((k,i)=>`<button data-act="tKit" data-i="${i}" class="${kit===i?'sel':''}">${k[0]}</button>`).join('')}</div>
- <div class="row"><button data-act="tPaint">PAINT: ${PAINTS[G.paint||0][0]}</button><button data-act="tSharp">DETAIL: ${LOOK.sharp?'SHARP':'FAST'}</button><button data-act="snd">${sndTxt()}</button></div>
- <div class="muted" style="font-size:12px;margin-top:6px">Drag to turn the mech. Nothing here touches your real run.</div>`;
+ <div class="row" id="trialMisc"><button data-act="tPaint">PAINT: ${PAINTS[G.paint||0][0]}</button>${LK?'':`<button data-act="tSharp">DETAIL: ${LOOK.sharp?'SHARP':'FAST'}</button>`}<button data-act="snd">${sndTxt()}</button></div>
+ ${LK?`<h2 style="margin-top:8px">GRAPHICS</h2>${lookRow()}`:''}
+ <div class="muted" style="font-size:12px;margin-top:6px">${LK&&LK.note?'<b>Graphics were turned down because this phone was struggling. You can change it back.</b> ':''}Drag to turn the mech. Nothing here touches your real run.</div>`;
  show('trial');document.body.classList.add('garage')}
 const foeType=()=>['easy','std','hard','deadly'][foe/3|0];
 Object.assign(A,{
  tGo(){viewR=false;document.body.classList.remove('garage');setKit(kit);G.day=arenaD;let o;if(foe===12)o=bossOpp();else{o=opponent(foeType(),4);o.variant=foe%3;o.name=foeName()}const p=startFight(o);return p},
  tKit(el){viewR=false;setKit(+el.dataset.i);trialMenu()},tMe(el){viewR=false;G.chassis=CHK[(CHK.indexOf(G.chassis||'bruiser')+ +el.dataset.i+3)%3];applyMyLoadout();trialMenu()},
  tFoe(el){viewR=true;foe=(foe+ +el.dataset.i+RKEY.length)%RKEY.length;setRival(foe/3|0,foe%3);trialMenu()},
- tPaint(){viewR=false;G.paint=((G.paint||0)+1)%PAINTS.length;applyMyLoadout();trialMenu()},tArena(el){arenaD=(arenaD-1+ +el.dataset.i+ARN.length)%ARN.length+1;trialMenu()},tSharp(){LOOK.sharp=!LOOK.sharp;applyDetail();trialMenu()},tBack(){viewR=false;trialMenu()}});
-function applyDetail(){sun.shadow.mapSize.set(LOOK.sharp?2048:1024,LOOK.sharp?2048:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}applyEnv();FPS.res()}
+ tPaint(){viewR=false;G.paint=((G.paint||0)+1)%PAINTS.length;applyMyLoadout();trialMenu()},tArena(el){arenaD=(arenaD-1+ +el.dataset.i+ARN.length)%ARN.length+1;trialMenu()},tSharp(){LOOK.sharp=!LOOK.sharp;applyDetail();trialMenu()},tGfx(el){const k=el.dataset.i;if(LK&&k!==LK.cur)LK.set(k,lookState())},tBack(){viewR=false;trialMenu()}});
+function applyDetail(){setLens(LOOK.sharp);sun.shadow.mapSize.set(LOOK.sharp?2048:1024,LOOK.sharp?2048:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}applyEnv();FPS.res()}
 function trialResult(){
  crackDraw(0);const k=F.kind,s=FPS.stats();if(k==='destroyed')viewR=true;   // the winner poses
  bolts.forEach(b=>S.remove(b));bolts.length=0;sweep();
- if(s)runs.push(`${foeName()}, ${LOOK.sharp?'sharp':'fast'}, ${ARN[arenaD-1].toLowerCase()}: <b>${s.avg} FPS</b>, lowest ${s.low} (${s.px.toFixed(2)}x)`);
+ if(s)runs.push(`${foeName()}, ${LK?LK.cur:LOOK.sharp?'sharp':'fast'}, ${ARN[arenaD-1].toLowerCase()}: <b>${s.avg} FPS</b>, lowest ${s.low} (${s.px.toFixed(2)}x)`);
  $('resSheet').innerHTML=`<h1 style="color:${k==='win'?'var(--green)':'var(--red)'}">${{win:'VICTORY',buzzer:'LOST ON THE BUZZER',eject:'EJECTED',destroyed:'DESTROYED'}[k]}</h1><div class="hr"></div><h2>SPEED ON THIS PHONE</h2><div class="big">${runs.slice(-4).map(r=>`<div style="margin:4px 0">${r}</div>`).join('')||'Fight was too short to measure.'}</div><div class="muted" style="font-size:13px;margin-top:4px">Tell us these numbers. A screenshot is perfect.</div><div class="row" style="margin-top:10px"><button data-act="tBack">MENU</button><button class="pri" data-act="tGo" style="flex:2">FIGHT AGAIN</button></div>`;
  show('res');mode='garage';document.body.classList.add('garage')}
 /* ---------- start ---------- */
-function trialBoot(){newRun('TRIAL');testMode=true;setKit(kit);setRival(foe/3|0,foe%3);loadArena(-1);trialMenu();
- Object.defineProperties(window.__sc,Object.getOwnPropertyDescriptors({get NM(){return NM},get NR(){return NR},LOOK,FX,R,T,trialMenu,A,get mode(){return mode},cam,S,get step(){return step},startFight:o=>startFight(o),endFight:k=>endFight(k),setKit,get slow(){return slow},sl:x=>{slideT=x},SCRAP,BURN,CHIPS,PLACE,RKEY,setPlayer,setFoe,loadArena,PACKS,CROWD,view:(r,y)=>{viewR=r;yaw=y},pick:(m,f,a)=>{G.chassis=m;foe=f;arenaD=a}}))}
+function trialBoot(){newRun('TRIAL');testMode=true;
+ if(LK&&LK.state){const q=LK.state.split('.'),n=(i,m)=>clamp(q[i]|0,0,m);if(CHK.includes(q[0]))G.chassis=q[0];foe=n(1,RKEY.length-1);arenaD=clamp(q[2]|0,1,ARN.length);kit=n(3,KITS.length-1);G.paint=n(4,PAINTS.length-1)}
+ setKit(kit);setRival(foe/3|0,foe%3);loadArena(-1);trialMenu();
+ Object.defineProperties(window.__sc,Object.getOwnPropertyDescriptors({get NM(){return NM},get NR(){return NR},LOOK,FX,R,T,trialMenu,A,get mode(){return mode},cam,S,get step(){return step},startFight:o=>startFight(o),endFight:k=>endFight(k),setKit,get slow(){return slow},sl:x=>{slideT=x},SCRAP,BURN,CHIPS,PLACE,RKEY,setPlayer,setFoe,loadArena,PACKS,CROWD,roster:()=>({mechs:CHK.length,rivals:RDX.length,keys:RKEY.length,arenas:ARN.length}),view:(r,y)=>{viewR=r;yaw=y},pick:(m,f,a)=>{G.chassis=m;foe=f;arenaD=a}}))}
 /* ---------- places: each arena is ray-traced in Blender from the fight camera's seat, then wrapped back over its own shape ----------
  So the phone draws one textured surface instead of a whole stadium, and spends its time on the mechs.
  pack: plate (what the camera sees), wide (all round, for landscape), env (small, for reflections in the armour),
@@ -2389,10 +2402,10 @@ function netSheet(pick){const host=NET.role==='host';
  <button class="pri" data-act="nReady" style="width:100%;margin-top:6px"${here?'':' disabled'}>${NET.my.ready?'WAITING… TAP TO CANCEL':'READY'}</button><button data-act="nQuit" style="width:100%;margin-top:6px">LEAVE</button>
  <div class="muted" style="font-size:12px;margin-top:6px">Both mechs have equal stats. Best of 3 rounds.</div>`}
 function netCheckStart(){if(NET.role==='host'&&NET.my.ready&&NET.fr.r&&netFriendHere()&&!DM.on&&NET.stage==='lobby')netGo()}
-function netGo(){const seed=(Date.now()&0xffffff)||1;netLaunch(seed,true)}
+function netGo(){const seed=(Date.now()&0xffffff)||1;NET.mn=(NET.mn||0)+1;netLaunch(seed,true)}
 function netLaunch(seed,send){NET.rm={me:false,fr:false};NET.my.ready=false;NET.gLd=false;NET.evOut=[];NET.lastQ=-1;NET.q=0;NET.rin={mx:0,mz:0,aim:0};NET.pend=0;NET.pdash=null;NET.stale=0;
  DM.net=true;DM.seed=seed;DM.foe=NET.fr.ch;DM.fpaint=NET.fr.p;DM.fin=false;NET.rxT=nowMs();netBanner('');
- if(send)netSend({k:'go',ar:DM.arena,seed});duelGo()}
+ if(send)netSend({k:'go',ar:DM.arena,seed,mn:NET.mn});duelGo()}
 function netRematch(){if(NET.rm.me)return;NET.rm.me=true;netSend({k:'rm'});const b=document.getElementById('dRm');if(b)b.textContent='WAITING FOR FRIEND…';if(NET.role==='host'&&NET.rm.fr)netGo()}
 function netBegun(){if(NET.role==='guest')netSend({k:'ld'})}
 /* ---- messages ----
@@ -2401,7 +2414,7 @@ function netMsg(d){if(!d||typeof d!=='object')return;NET.rxT=nowMs();const Sm=DM
  switch(d.k){
  case'pk':{NET.fr.ch=CHK.includes(d.ch)?d.ch:'bruiser';NET.fr.p=finN(d.p,0,PAINTS.length-1,0)|0;NET.fr.r=d.r?1:0;NET.fr.has=true;if(NET.role==='guest'&&Number.isInteger(d.ar)&&d.ar>=1&&d.ar<=ARN.length)DM.arena=d.ar;
   if(NET.stage==='lobby'&&!DM.on)duelMenu();netCheckStart();break}
- case'go':if(NET.role==='guest'&&!DM.on||DM.fin){DM.arena=finN(d.ar,1,ARN.length,1)|0;netLaunch(finN(d.seed,1,1e9,1)|0,false)}break;
+ case'go':if(NET.role==='guest'&&!DM.on||DM.fin){if(d.mn>(NET.mn||0)||d.mn===undefined){NET.mn=d.mn|0;DM.arena=finN(d.ar,1,ARN.length,1)|0;netLaunch(finN(d.seed,1,1e9,1)|0,false)}}break;
  case'ld':NET.gLd=true;if(NET.waitBegin){NET.waitBegin=false;duelBegin()}break;
  case'in':if(NET.role==='host'){NET.rin={mx:finN(d.mx,-1,1,0),mz:finN(d.mz,-1,1,0),aim:finN(d.aim,0,4,0)|0}}break;
  case'use':if(NET.role==='host')NET.pend=1;break;
@@ -2418,7 +2431,7 @@ function netRemote(){const u=NET.pend,d=NET.pdash;NET.pend=0;NET.pdash=null;retu
 const rndEv=e=>{const o={};for(const k in e)o[k]=typeof e[k]==='number'?r2(e[k]):e[k];return o};
 function netOut(ev){for(const e of ev)NET.evOut.push(rndEv(e))}
 const KI=['combo','laser','rocket'];
-function netSnap(){const Sm=DM.S;return{k:'s',q:++NET.q,t:r2(Sm.t),ph:Sm.phase==='go'?1:Sm.phase==='ready'?0:2,rd:r2(Sm.rdy),rn:Sm.round,w:Sm.wins,wi:Sm.winner,kd:Sm.kind,
+function netSnap(){const Sm=DM.S;return{k:'s',sd:DM.seed,mn:NET.mn|0,q:++NET.q,t:r2(Sm.t),ph:Sm.phase==='go'?1:Sm.phase==='ready'?0:2,rd:r2(Sm.rdy),rn:Sm.round,w:Sm.wins,wi:Sm.winner,kd:Sm.kind,
  P:Sm.P.map(p=>[r2(p.x),r2(p.z),r2(p.vx),r2(p.vz),r2(p.hp),r2(p.part.head),r2(p.part.armL),r2(p.part.armR),r2(p.part.legs),r2(p.ch),r2(p.lock),r2(p.dashCd),p.aim,p.hits,p.shots,r2(p.dashT),r2(p.dx),r2(p.dz)]),
  b:Sm.bolts.map(b=>[b.id,b.from,r2(b.t),r2(b.at),r2(b.ex),r2(b.ey),r2(b.ez)]),
  a:Sm.atk.map(a=>[a.id,KI.indexOf(a.k),a.from,r2(a.t),r2(a.pw),a.g.map(r2),a.dir,a.hit?1:0,a.dd.slice(),a.done?1:0])}}
@@ -2426,7 +2439,12 @@ function netTick(dt){const t=nowMs(),g=NET.role==='guest';
  if(!g){if(NET.evOut.length){netSend({k:'ev',e:NET.evOut,sd:DM.seed});NET.evOut=[]}if(t-NET.lastSnap>=33){NET.lastSnap=t;netSend(netSnap(),true)}}
  else if(t-NET.lastIn>=33){NET.lastIn=t;const li=NET.li||localInput();netSend({k:'in',mx:r2(li.mx),mz:r2(li.mz),aim:li.aim},true)}}
 /* ---- guest: take a snapshot, move ahead of it between snapshots ---- */
-function netApply(s){const Sm=DM.S;if(!DM.on||!s||!Array.isArray(s.P)||s.P.length!==2||s.q<=NET.lastQ)return;NET.lastQ=s.q;
+function netApply(s){const Sm=DM.S;if(!DM.on||!s||!Array.isArray(s.P)||s.P.length!==2||s.q<=NET.lastQ)return;
+ // the host is already playing a new match but this phone is still on the old result sheet (the 'go' message did not get through): join it
+ // snapshots from an EARLIER match can be replayed after a re-link: never let them overwrite this one
+ if(s.mn<(NET.mn||0)||(s.sd!==DM.seed&&s.mn===(NET.mn||0)))return;
+ if(DM.fin&&s.mn>(NET.mn||0)){NET.mn=s.mn;DM.arena=DM.arena;netLaunch(s.sd,false);return}
+ NET.lastQ=s.q;
  const ph=['ready','go','end'][s.ph]||'ready';Sm.phase=ph;Sm.rdy=s.rd;Sm.round=s.rn;Sm.wins=s.w;Sm.winner=s.wi;Sm.kind=s.kd;if(ph!=='go'||Math.abs(Sm.t-s.t)>.12)Sm.t=s.t;
  s.P.forEach((q,i)=>{const p=Sm.P[i],mine=i===DM.my,e=Math.hypot(q[0]-p.x,q[1]-p.z);
   if(e>6||ph!=='go'){p.x=q[0];p.z=q[1]}else{const k=mine?.2:.55;p.x+=(q[0]-p.x)*k;p.z+=(q[1]-p.z)*k}
