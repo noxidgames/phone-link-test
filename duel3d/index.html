@@ -2416,7 +2416,7 @@ function netMsg(d){if(!d||typeof d!=='object')return;NET.rxT=nowMs();const Sm=DM
 function netRemote(){const u=NET.pend,d=NET.pdash;NET.pend=0;NET.pdash=null;return{mx:NET.rin.mx,mz:NET.rin.mz,aim:NET.rin.aim,use:u,dash:d?1:0,dmx:d?d[0]:0,dmz:d?d[1]:0}}
 const rndEv=e=>{const o={};for(const k in e)o[k]=typeof e[k]==='number'?r2(e[k]):e[k];return o};
 function netOut(ev){for(const e of ev)NET.evOut.push(rndEv(e))}
-const KI=['smash','laser','rocket'];
+const KI=['combo','laser','rocket'];
 function netSnap(){const Sm=DM.S;return{k:'s',q:++NET.q,t:r2(Sm.t),ph:Sm.phase==='go'?1:Sm.phase==='ready'?0:2,rd:r2(Sm.rdy),rn:Sm.round,w:Sm.wins,wi:Sm.winner,kd:Sm.kind,
  P:Sm.P.map(p=>[r2(p.x),r2(p.z),r2(p.vx),r2(p.vz),r2(p.hp),r2(p.part.head),r2(p.part.armL),r2(p.part.armR),r2(p.part.legs),r2(p.ch),r2(p.lock),r2(p.dashCd),p.aim,p.hits,p.shots,r2(p.dashT),r2(p.dx),r2(p.dz)]),
  b:Sm.bolts.map(b=>[b.id,b.from,r2(b.t),r2(b.at),r2(b.ex),r2(b.ey),r2(b.ez)]),
@@ -2441,7 +2441,7 @@ function netGuestAdvance(dt){const Sm=DM.S,I=DM.my,D=Sm.D;
  if(Sm.phase==='go')Sm.t+=dt;else{NET.li=null;if(Sm.phase==='ready')Sm.rdy-=dt}
  for(const b of Sm.bolts)b.t+=dt;
  for(const a of Sm.atk){a.t+=dt;if(a.k==='laser'){const L=D.LASER;a.bang=a.t>=L.warn&&a.t<=L.warn+L.sweep?a.g[2]+a.dir*(-L.half+2*L.half*(a.t-L.warn)/L.sweep):undefined}
-  if(a.k==='smash'&&a.t>=a.warn)a.done=true}
+  if(a.k==='combo'&&a.t>=a.warn)a.done=true}
  const li=NET.li=localInput();
  for(let i=0;i<2;i++){const p=Sm.P[i];p.lock-=dt;
   if(Sm.phase!=='go')continue;
@@ -2470,10 +2470,10 @@ const DUEL={
  ZONES:{body:[4.2,1,1],head:[2.5,2.2,2],arm:[3,.6,.7],legs:[3.2,.5,.7]},
  PART_CAP:16,LEG_SLOW:.5,ARM_WEAK:.5,    // damage a part takes before it is wrecked; wrecked legs: half speed; wrecked arms: attacks do half damage
  COST:60,CHARGE:2.2,CHARGE_CAP:1.3,LOCK:1.0,   // one meter; only hits that connect fill it
- CLOSE:13,FAR:25,                        // under CLOSE the button is a smash, over FAR it is rockets, in between a laser sweep
- SMASH:{dmg:30,warn:.5,r:7,off:8},
- LASER:{dmg:18,warn:.8,lock:.25,sweep:.8,half:.36,len:46,w:2.8},
- ROCKET:{dmg:11,r:5.5,at:[1,1.3,1.6],lead:[0,.4,.8]}
+ CLOSE:13,FAR:25,                        // under CLOSE the button is a punch combo, over FAR it is rockets, in between a laser sweep
+ COMBO:{dmg:6,reach:13,at:[.4,.7,1],rush:34,kb:[3,3,9]},   // three punches: it rushes you, each punch lands if you are within reach, the last knocks you back
+ LASER:{dmg:14,warn:.8,lock:.25,sweep:.8,half:.36,len:46,w:2.8},
+ ROCKET:{dmg:9,r:5.5,at:[1,1.3,1.6],lead:[0,.4,.8]}
 };
 const PARTY={body:8.4,head:10.4,arm:8.6,legs:3.4},AIMS=['body','head','armL','armR','legs'];
 const dClamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -2490,15 +2490,15 @@ function DuelSim(opt={}){
  /* the direction from player i to the other one, and the right-hand direction on i's screen */
  S.frame=i=>{const p=S.P[i],o=S.P[1-i];let fx=o.x-p.x,fz=o.z-p.z;const d=Math.hypot(fx,fz)||1;fx/=d;fz/=d;return{fx,fz,rx:-fz,rz:fx,d}};
  /* which attack the button would make from here */
- S.kindFor=()=>{const d=S.dist();return d<D.CLOSE?'smash':d>D.FAR?'rocket':'laser'};
+ S.kindFor=()=>{const d=S.dist();return d<D.CLOSE?'combo':d>D.FAR?'rocket':'laser'};
  S.start=()=>{S.t=0;S.phase='go';S.bolts.length=0;S.atk.length=0;S.winner=-1;S.kind='';S.round++;S.shrinkSaid=false;
   for(let i=0;i<2;i++)Object.assign(S.P[i],mk(i));ev.push({k:'start'})};
  S.ready=i=>S.P[i].ch>=D.COST&&S.P[i].lock<=0&&S.phase==='go';
  const AT=(k,i,t,g,extra)=>Object.assign({id:++S.nid,k,from:i,to:1-i,t,g,pw:S.armMul(i),done:false,hit:false,dd:[0,0,0]},extra);
- S.makeAtk=(k,i,t,g,dir)=>{const d=k==='smash'?D.SMASH:k==='laser'?D.LASER:D.ROCKET;
-  return AT(k,i,t,g,{warn:k==='rocket'?0:d.warn,dir:dir||1,dur:k==='smash'?d.warn+.7:k==='laser'?d.warn+d.sweep+.4:D.ROCKET.at[2]+.5})};
+ S.makeAtk=(k,i,t,g,dir)=>{const d=k==='combo'?D.COMBO:k==='laser'?D.LASER:D.ROCKET;
+  return AT(k,i,t,g,{warn:k==='combo'?D.COMBO.at[0]:k==='rocket'?0:d.warn,dir:dir||1,dur:k==='combo'?D.COMBO.at[2]+.45:k==='laser'?d.warn+d.sweep+.4:D.ROCKET.at[2]+.5})};
  function useAttack(i){const me=S.P[i],op=S.P[1-i],F=S.frame(i),k=S.kindFor();me.ch-=D.COST;me.lock=D.LOCK;me.used++;let a;
-  if(k==='smash')a=S.makeAtk(k,i,0,[me.x+F.fx*D.SMASH.off,me.z+F.fz*D.SMASH.off,D.SMASH.r]);
+  if(k==='combo')a=S.makeAtk(k,i,0,[me.x,me.z,D.COMBO.reach]);
   else if(k==='laser')a=S.makeAtk(k,i,0,[me.x,me.z,Math.atan2(F.fx,F.fz)],rnd()<.5?1:-1);
   else{const g=[];for(const l of D.ROCKET.lead){g.push(op.x+op.vx*l,op.z+op.vz*l)}a=S.makeAtk(k,i,0,g)}
   S.atk.push(a);ev.push({k:'atk',i,a:k})}
@@ -2537,7 +2537,12 @@ function DuelSim(opt={}){
    if(u.use&&S.ready(i))useAttack(i)}
   for(let k=S.bolts.length-1;k>=0;k--){const b=S.bolts[k];b.t+=dt;if(b.t>=b.at){boltHit(b);S.bolts.splice(k,1)}}
   for(let k=S.atk.length-1;k>=0;k--){const a=S.atk[k],op=S.P[a.to],me=S.P[a.from];a.t+=dt;
-   if(a.k==='smash'){if(!a.done&&a.t>=a.warn){a.done=true;const hit=Math.hypot(op.x-a.g[0],op.z-a.g[1])<a.g[2]+D.HALF*.4;if(hit)hurt(a,a.to,D.SMASH.dmg*a.pw,op.x,op.z);else ev.push({k:'amiss',i:a.from,a:'smash'});ev.push({k:'boom',x:a.g[0],z:a.g[1],r:a.g[2],i:a.from,j:a.to,hit,big:true})}}
+   if(a.k==='combo'){const C=D.COMBO;
+    if(!a.dd[2]){const F=S.frame(a.from);if(F.d>D.MINSEP+.4){me.x+=F.fx*C.rush*dt;me.z+=F.fz*C.rush*dt;S.fit(a.from);S.sep()}}
+    for(let n=0;n<3;n++)if(!a.dd[n]&&a.t>=C.at[n]){a.dd[n]=1;const F=S.frame(a.from),hit=F.d<C.reach;
+     if(hit){hurt(a,a.to,C.dmg*a.pw,op.x,op.z);op.x+=F.fx*C.kb[n];op.z+=F.fz*C.kb[n];S.fit(a.to)}else ev.push({k:'amiss',i:a.from,a:'combo'});
+     ev.push({k:'boom',x:op.x,z:op.z,r:3,i:a.from,j:a.to,hit,big:n===2})}
+    if(a.dd[2])a.done=true}
    else if(a.k==='laser'){const L=D.LASER;if(a.t<L.warn-L.lock){a.g[0]=me.x;a.g[1]=me.z;a.g[2]=Math.atan2(op.x-me.x,op.z-me.z)}
     if(a.t>=L.warn&&a.t<=L.warn+L.sweep){const u=(a.t-L.warn)/L.sweep,ang=a.g[2]+a.dir*(-L.half+2*L.half*u),qx=op.x-a.g[0],qz=op.z-a.g[1],ql=Math.hypot(qx,qz);a.bang=ang;
      let df=Math.atan2(qx,qz)-ang;df=Math.atan2(Math.sin(df),Math.cos(df));if(!a.hit&&ql<L.len&&Math.abs(df)*ql<L.w/2+D.HALF*.5){a.hit=true;hurt(a,a.to,L.dmg*a.pw,op.x,op.z)}}
@@ -2569,7 +2574,7 @@ function DuelBot(i,skill=.6,rnd=Math.random,opt={}){
   // danger: only after it has seen the warning for its reaction time
   let esc=null,dash=0;const th=S.threats(i);
   for(const a of th){let seen=B.seen.get(a);if(seen===undefined){seen=B.t;B.seen.set(a,seen)}if(B.t-seen<B.react)continue;
-   if(a.k==='smash'){if(!a.done){const dx=me.x-a.g[0],dz=me.z-a.g[1],l=Math.hypot(dx,dz)||1;if(l<a.g[2]+D.HALF+1.5)esc={x:dx/l,z:dz/l,urgent:a.warn-a.t}}}
+   if(a.k==='combo'){if(!a.done){const dx=me.x-a.g[0],dz=me.z-a.g[1],l=Math.hypot(dx,dz)||1,fr=S.frame(a.from);if(fr.d<D.COMBO.reach+8)esc={x:dx/l,z:dz/l,urgent:D.COMBO.at[0]-a.t}}}
    else if(a.k==='rocket'){for(let n=0;n<3;n++)if(!a.dd[n]){const dx=me.x-a.g[n*2],dz=me.z-a.g[n*2+1],l=Math.hypot(dx,dz)||1;if(l<D.ROCKET.r+D.HALF+1.5){esc={x:dx/l,z:dz/l,urgent:D.ROCKET.at[n]-a.t};break}}}
    else if(a.k==='laser'&&!a.hit){const L=D.LASER,qx=me.x-a.g[0],qz=me.z-a.g[1],ql=Math.hypot(qx,qz);let df=Math.atan2(qx,qz)-a.g[2];df=Math.atan2(Math.sin(df),Math.cos(df));
     if(ql<L.len&&Math.abs(df)<L.half+(L.w/2+D.HALF)/ql+.12){const s=df>=0?1:-1;esc={x:Math.cos(a.g[2])*s,z:-Math.sin(a.g[2])*s,urgent:L.warn+L.sweep*.5-a.t}}}}
@@ -2646,7 +2651,7 @@ function dressRig(rig,ws){const n=rig.n,out=[];const pk=((G&&G.paint)||0)+3;
   Left thumb: a floating stick. Up closes in, down backs off, left and right circle the other mech. A quick flick is a dash.
   Right thumb: slide up for the cockpit, left or right for an arm, down for the legs. Let go and the aim drifts back to the body.
   The big button is the attack. */
-const STICK_R=54,FLICK_PX=46,FLICK_MS=110,AIM_PX=16;
+const STICK_R=54,FLICK_PX=26,FLICK_MS=130,AIM_PX=16;
 {const el=R.domElement,hid=()=>{DM.hint=0;const h=$('dHint');if(h)h.style.display='none'};
  const setStick=(on,x,y)=>{const s=$('dStick');if(!s)return;s.style.display=on?'block':'none';if(on){s.style.left=x+'px';s.style.top=y+'px'}};
  const knob=(dx,dy)=>{const k=$('dKnob');if(k)k.style.transform=`translate(${dx}px,${dy}px)`};
@@ -2658,7 +2663,7 @@ const STICK_R=54,FLICK_PX=46,FLICK_MS=110,AIM_PX=16;
    let dx=e.clientX-DU.sx,dy=e.clientY-DU.sy;const l=Math.hypot(dx,dy);if(l>STICK_R){DU.sx+=dx/l*(l-STICK_R);DU.sy+=dy/l*(l-STICK_R);dx=e.clientX-DU.sx;dy=e.clientY-DU.sy;setStick(true,DU.sx,DU.sy)}
    const dz=.14;DU.mx=Math.abs(dx)<STICK_R*dz?0:dx/STICK_R;DU.mz=Math.abs(dy)<STICK_R*dz?0:-dy/STICK_R;knob(dx,dy);
    // a flick: far, fast, in a short moment
-   const f=H[0],fx=e.clientX-f[1],fy=e.clientY-f[2],fl=Math.hypot(fx,fy);if(H.length>2&&fl>FLICK_PX&&now-f[0]<=FLICK_MS&&now-(DU.dashAt||0)>500){DU.dashAt=now;DU.dash=1;DU.dmx=fx/fl;DU.dmz=-fy/fl;DU.hist=[[now,e.clientX,e.clientY]]}}
+   const f=H[0],fx=e.clientX-f[1],fy=e.clientY-f[2],fl=Math.hypot(fx,fy);if(H.length>=2&&fl>FLICK_PX&&now-f[0]<=FLICK_MS&&now-(DU.dashAt||0)>350){DU.dashAt=now;DU.dash=1;DU.dmx=fx/fl;DU.dmz=-fy/fl;DU.hist=[[now,e.clientX,e.clientY]]}}
   else if(e.pointerId===DU.aid){let dx=e.clientX-DU.ax,dy=e.clientY-DU.ay;const l=Math.hypot(dx,dy);if(l>AIM_PX*4){DU.ax+=dx/l*(l-AIM_PX*4);DU.ay+=dy/l*(l-AIM_PX*4);dx=e.clientX-DU.ax;dy=e.clientY-DU.ay}
    DU.aim=l<AIM_PX?0:Math.abs(dy)>Math.abs(dx)?(dy<0?1:4):(dx<0?2:3)}};
  const up=e=>{if(e.pointerId===DU.sid){DU.sid=-1;DU.mx=DU.mz=0;setStick(false)}if(e.pointerId===DU.aid){DU.aid=-1;DU.aim=0}};
@@ -2674,16 +2679,16 @@ const dGone=v=>{if(v.g)S.remove(v.g);if(v.strip){S.remove(v.strip);v.strip.geome
 const GUN=i=>i===DM.my?guns:DM.guns[i];
 const gunMuz=(i,k,out)=>{const L=GUN(i)||[],g=L[k%Math.max(1,L.length)];return g&&g.mz[0]?DM.rigs[i].world(g.mz[0],out):DM.rigs[i].world(DM.rigs[i].n.torso,out)};
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const DNAME={smash:'SMASH',laser:'LASER SWEEP',rocket:'ROCKET BARRAGE'};
+const DNAME={combo:'PUNCH COMBO',laser:'LASER SWEEP',rocket:'ROCKET BARRAGE'};
 function visAttack(a){const v={a};
- if(a.k==='smash'){v.zs=[dFloor(a.g[2],a.g[0],a.g[1])]}
+ if(a.k==='combo'){v.zs=[dFloor(a.g[2],a.g[0],a.g[1])]}
  else if(a.k==='laser'){const L=DUEL.LASER,F=DM.S.frame(a.from);v.len=clamp(F.d+8,18,L.len);v.strip=dWedge(a.g[0],a.g[1],a.g[2],L.half,v.len);v.beam=new T.Mesh(BEAMG,BM.red);v.beam.visible=false;v.beam.frustumCulled=false;S.add(v.beam)}
  else{v.zs=[0,1,2].map(n=>{const f=dFloor(DUEL.ROCKET.r,a.g[n*2],a.g[n*2+1]);f.o=new T.Mesh(WPN.n.p_rocket.geometry,WPN.mat);f.o.visible=false;f.o.scale.setScalar(1.25);S.add(f.o);f.n=n;return f});v.orbs=v.zs.map(z=>z.o)}
  return v}
 function visStep(dt){const Sm=DM.S;
  for(const a of Sm.atk)if(!a.vis){a.vis=visAttack(a);DM.vis.push(a.vis)}
  for(let k=DM.vis.length-1;k>=0;k--){const v=DM.vis[k],a=v.a;if(!Sm.atk.includes(a)){dGone(v);DM.vis.splice(k,1);continue}
-  if(a.k==='smash'){const q=v.zs[0],u=clamp(a.t/a.warn,0,1);q.g.visible=!a.done;q.rm.opacity=.35+(.5+.5*Math.sin(a.t*26))*.65;q.fm.opacity=.15+u*.5;q.inn.scale.setScalar(RING_R*(1.9-.9*u));q.g.rotation.y=a.t*2}
+  if(a.k==='combo'){const q=v.zs[0],u=clamp(a.t/a.warn,0,1),me_=Sm.P[a.from];q.g.visible=!a.done;q.g.position.set(me_.x,.1,me_.z);q.rm.opacity=.3+(.5+.5*Math.sin(a.t*26))*.5;q.fm.opacity=.08+(a.t<a.warn?u*.2:.1);q.inn.scale.setScalar(RING_R*1.2);q.g.rotation.y=a.t*2}
   else if(a.k==='rocket'){v.zs.forEach(q=>{const n=q.n,at=DUEL.ROCKET.at[n],u=clamp((a.t-(at-1))/1,0,1);q.g.visible=!a.dd[n];q.o.visible=!a.dd[n]&&u>0&&u<1;
     const pu=.5+.5*Math.sin(a.t*(10+a.t*14));q.rm.opacity=.35+pu*.65;q.fm.opacity=.2+a.t/at*.4;q.inn.scale.setScalar(RING_R*(1.75-.75*clamp(a.t/at,0,1)));q.g.rotation.y=a.t*1.1;
     if(q.o.visible){if(!q.m0){q.m0=gunMuz(a.from,n,new T.Vector3())}const m=q.m0,x=a.g[n*2],z=a.g[n*2+1],p=q.o.position,pp=_pv.copy(p);p.set(m.x+(x-m.x)*u,m.y+Math.sin(Math.PI*u)*18*(1-u*.2)-u*m.y,m.z+(z-m.z)*u);pp.copy(p).sub(pp);q.o.lookAt(_v1.copy(p).add(pp.lengthSq()>1e-6?pp:_v2.set(0,-1,0)));FX.now(FX.GL,p.x,p.y,p.z,2.4,1,.5,.2,.55);if(Math.random()<dt*50)FX.smoke(p.x,p.y,p.z,.5,.3,.3,.45);FX.now(FX.FE,p.x,p.y,p.z,3+Math.random(),1,.75,.4,1)}})}
@@ -2713,7 +2718,7 @@ function duelEvents(){const Sm=DM.S,I=DM.my;
   else if(e.k==='atk'){const who=e.i,rig=DM.rigs[who];DM.seen[who]=1;rig.sp.pitch.hit(-1.8);rig.sp.drop.hit(-3);
    if(who===I){popup(DNAME[e.a],'sm');sfx(e.a==='laser'?'laser':'click')}else{popup('INCOMING: '+DNAME[e.a],'sm');sfx('warn');stad.excite(.5)}
    if(e.a==='rocket'){gunMuz(who,0,_v1);FX.muzzle(_v1.x,_v1.y,_v1.z,2.4,0xFFB347,1);rig.sp.kickL.hit(16);rig.sp.kickR.hit(16);sfx('rockethit',0,1)}
-   if(e.a==='smash')sfx('laser')}
+   if(e.a==='combo')sfx('laser')}
   else if(e.k==='boom'){V.set(e.x,.4,e.z);burst(V,18,e.big?2:1.6);if(e.big){FX.dust(e.x,.3,e.z,10,3);shake=Math.max(shake,e.hit&&e.j===I?1.6:.8)}sfx(e.big?'boom':'rockethit',clamp(duelPan(V),-.6,.6))}
   else if(e.k==='ahit'){const j=e.j,rig=DM.rigs[j];rig.hit(1.5);if(j===I){shake=Math.max(shake,1.4);sfx('ouch');$('fr').style.opacity=1;setTimeout(()=>$('fr').style.opacity=0,160);stad.excite(.9)}else{shake=Math.max(shake,.6);sfx('crit');popup('DIRECT HIT!','sm')}}
   else if(e.k==='amiss'){if(e.i!==I&&performance.now()-(DM.tDodge||0)>700){DM.tDodge=performance.now();popup('DODGED!','sm');sfx('perfect')}}
@@ -2757,10 +2762,10 @@ function duelCam(dt){const Sm=DM.S,I=DM.my,p=Sm.P[I],o=Sm.P[1-I],F_=Sm.frame(I),
  if(DM.camYaw==null)DM.camYaw=want;DM.camYaw+=wrapA(want-DM.camYaw)*Math.min(1,dt*7);const y=DM.camYaw,dx=Math.sin(y),dz=Math.cos(y),back=clamp(36-(F_.d<16?(16-F_.d)*.6:0),24,36);
  let cx=p.x-dx*back,cz=p.z-dz*back;const rr=Math.hypot(cx,cz),lim=55;if(rr>lim){cx*=lim/rr;cz*=lim/rr}
  const lat=(p.vx*F_.rx+p.vz*F_.rz);DM.camVx+=(lat-DM.camVx)*Math.min(1,dt*6);
- const tall=cam.aspect<.8,sh=shake;cam.position.set(cx+(Math.random()-.5)*sh,22+(Math.random()-.5)*sh,cz+(Math.random()-.5)*sh);cam.up.set(0,1,0);
+ cam.clearViewOffset();const tall=cam.aspect<.8,sh=shake;cam.position.set(cx+(Math.random()-.5)*sh,22+(Math.random()-.5)*sh,cz+(Math.random()-.5)*sh);cam.up.set(0,1,0);
  const k=.42;cam.lookAt(o.x+(p.x-o.x)*k,tall?4:4.6,o.z+(p.z-o.z)*k);cam.rotateZ(clamp(-DM.camVx*.0035,-.09,.09));cam.fov=tall?60:48;cam.updateProjectionMatrix()}
-function inDanger(Sm,j){const q=Sm.P[j];for(const a of Sm.threats(j)){if(a.done&&a.k==='smash')continue;
-  if(a.k==='smash'&&Math.hypot(q.x-a.g[0],q.z-a.g[1])<a.g[2]+Sm.D.HALF*.4)return 1;
+function inDanger(Sm,j){const q=Sm.P[j];for(const a of Sm.threats(j)){if(a.done&&a.k==='combo')continue;
+  if(a.k==='combo'&&!a.done&&Sm.frame(a.from).d<a.g[2])return 1;
   if(a.k==='rocket')for(let n=0;n<3;n++)if(!a.dd[n]&&Math.hypot(q.x-a.g[n*2],q.z-a.g[n*2+1])<Sm.D.ROCKET.r+Sm.D.HALF*.4)return 1;
   if(a.k==='laser'&&!a.hit){const L=Sm.D.LASER,qx=q.x-a.g[0],qz=q.z-a.g[1],ql=Math.hypot(qx,qz);if(ql<L.len&&Math.abs(wrapA(Math.atan2(qx,qz)-a.g[2]))<L.half+.05)return 1}}return 0}
 let _dbg=0;
@@ -2773,7 +2778,7 @@ function duelDrive(dt,t){const Sm=DM.S,I=DM.my,J=1-I,rg=DM.rigs;fightClock+=dt;
   for(const k of Sm.atk)if(k.from===i){const t_=k.t;
    if(k.k==='rocket'){const u=Math.min(1,t_/.5);a.armL=a.armR=.95+.9*Math.sin(Math.PI*clamp(t_/.9,0,1));a.pitch=-.14*Math.sin(Math.PI*clamp(t_/.9,0,1));a.drop=.2*u}
    else if(k.k==='laser'){a.armL=a.armR=1.35;const L=Sm.D.LASER;a.yaw=clamp(wrapA((k.bang!==undefined?k.bang:k.g[2]-k.dir*L.half)-ang)*-.8,-.35,.35);a.look=a.yaw*2}
-   else{const w=Sm.D.SMASH.warn;if(t_<w){const q=ease(t_/w);a.drop=.75*q;a.pitch=-.12*q;a.armL=a.armR=.95-1.4*q}else{a.pitch=.4;a.drop=.35*Math.max(0,1-(t_-w)*2.2);a.armL=a.armR=1.5}}}
+   else{const w=Sm.D.COMBO.at[0];if(t_<w){const q=ease(t_/w);a.drop=.5*q;a.pitch=.1*q;a.armL=a.armR=.95-.8*q}else{const sw=Math.sin(t_*16);a.pitch=.25;a.drop=.2;a.armL=1.35+.8*sw;a.armR=1.35-.8*sw}}}
   const lg=rig.dead?0:Sm.legMul(i);if(lg<.85)a.drop=(a.drop||0)+(1-lg)*.35;
   if(dead)dying(rig,dt,a);
   else if(Sm.phase==='end'&&DM.won===i){const w=DM.endT;a.armL=a.armR=1.9+Math.sin(w*9)*.25;a.drop=-.1-.18*Math.abs(Math.sin(w*5));a.look=Math.sin(w*2.6)*.7;a.pitch=-.12;a.yaw=Math.sin(w*3)*.3;a.foreXL=a.foreXR=.2;
@@ -2809,6 +2814,7 @@ function duelDrive(dt,t){const Sm=DM.S,I=DM.my,J=1-I,rg=DM.rigs;fightClock+=dt;
 #dDash{position:absolute;left:14px;bottom:max(14px,env(safe-area-inset-bottom));width:84px;height:8px;background:rgba(0,0,0,.55);border:2px solid #000;pointer-events:none}#dDash u{display:block;height:100%;width:100%;background:var(--green);text-decoration:none}
 #dHint{position:absolute;left:0;right:0;top:34%;text-align:center;font:700 12px/1.8 var(--head);text-shadow:2px 2px 0 #000;pointer-events:none;color:#fff}
 #s-dmenu .sheet .pick{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin-top:6px;align-items:stretch}#s-dmenu .pick div{display:grid;align-content:center;text-align:center;background:rgba(255,255,255,.05);border-radius:6px;font:600 12px/1.25 var(--head);padding:4px}#s-dmenu .pick small{font:400 11px/1.2 var(--body,inherit);opacity:.65}
+@media (min-aspect-ratio:11/10){#s-dmenu .sheet{margin:0!important;left:auto!important;right:10px;bottom:8px!important;top:auto;width:min(46vw,380px)!important;max-height:calc(100vh - 16px)!important;overflow-y:auto}#s-dmenu .top{right:auto;left:0;width:50%}}
 #s-dmenu .row{margin-top:6px}#s-dmenu button{font-size:9px;min-height:42px;padding:6px 4px}#s-dmenu .pri{font-size:13px;min-height:50px}`;document.head.append(st);
  const m=document.createElement('div');m.className='scr';m.id='s-dmenu';m.style.inset='0';m.innerHTML='<div class="top" style="text-align:center;pointer-events:none"><h1 style="font-size:15px;line-height:1.3">SCRAP DUEL</h1><div class="muted" style="font-size:13px" id="dTag"></div></div><div class="sheet" id="dSheet" style="max-height:56vh"></div>';document.body.append(m);
  const h=document.createElement('div');h.className='scr';h.id='s-dhud';h.style.inset='0';h.style.pointerEvents='none';
@@ -2817,7 +2823,7 @@ function duelDrive(dt,t){const Sm=DM.S,I=DM.my,J=1-I,rg=DM.rigs;fightClock+=dt;
  const bt=$('dAtk');bt.addEventListener('pointerdown',e=>{e.preventDefault();DU.use=1;DU.useT=performance.now()});
  scrs.push('dmenu','dhud')}
 const DLVL=[['EASY',.3],['MEDIUM',.55],['HARD',.8]],DFOE=['bruiser','strider','juggernaut','random'];
-const ATK={smash:['SMASH','close up','#FF7A3D'],laser:['LASER','sweeping beam','#FF3D6E'],rocket:['ROCKETS','3 landing rings','#FFD23D']},AIMN=['','COCKPIT','LEFT ARM','RIGHT ARM','LEGS'];
+const ATK={combo:['COMBO','3 punches','#FF7A3D'],laser:['LASER','sweeping beam','#FF3D6E'],rocket:['ROCKETS','3 landing rings','#FFD23D']},AIMN=['','COCKPIT','LEFT ARM','RIGHT ARM','LEGS'];
 function updDuelHud(){const Sm=DM.S,I=DM.my,J=1-I,P0=Sm.P[I],P1=Sm.P[J];
  $('dB0').style.width=Math.max(0,P0.hp)+'%';$('dB1').style.width=Math.max(0,P1.hp)+'%';$('dH0').textContent=Math.max(0,Math.ceil(P0.hp));$('dH1').textContent=Math.max(0,Math.ceil(P1.hp));
  $('dTm').textContent=Math.max(0,Math.ceil(Sm.D.ROUND-Sm.t));
@@ -2869,7 +2875,8 @@ function duelMatchEnd(){if(DM.fin)return;DM.fin=true;FPS.end();const Sm=DM.S,I=D
  $('resSheet').innerHTML=`<h1 style="color:${won?'var(--green)':'var(--red)'}">${won?'YOU WIN!':l>w?'YOU LOSE':'DRAW'}</h1><div class="hr"></div><table class="big"><tr><td class="muted">ROUNDS</td><td>${w} : ${l}</td></tr><tr><td class="muted">SERIES VS ${DM.net?'FRIEND':'COMPUTER'}</td><td>${T_.you} : ${DM.net?T_.them:T_.cpu}</td></tr><tr><td class="muted">YOUR HIT RATE</td><td>${Math.round(Sm.P[I].hits/Math.max(1,Sm.P[I].shots)*100)}%</td></tr></table><div class="hr"></div><div class="row"><button data-act="dMenu">MENU</button><button class="pri" data-act="dGo" style="flex:2" id="dRm">${DM.net&&NET.rm.me?'WAITING FOR FRIEND…':'REMATCH'}</button></div>`;
  show('res');mode='fight';bnd.visible=true;xh.visible=false}
 /* ---------- plug into the trial ---------- */
-{const oA=arenaStep;arenaStep=(dt,t)=>{oA(dt,t);if(mode==='fight'&&F&&F.duel)plate.visible=wide.visible=false};
+{const oG=garageCam;garageCam=()=>{oG();const w=innerWidth,h=innerHeight;if(cam.aspect>=1.1&&$('s-dmenu').classList.contains('on'))cam.setViewOffset(w,h,w*.2,0,w,h);else cam.clearViewOffset()};
+ const oA=arenaStep;arenaStep=(dt,t)=>{oA(dt,t);if(mode==='fight'&&F&&F.duel)plate.visible=wide.visible=false};
  const oU=updateFight,oD=driveFight;updateFight=dt=>F&&F.duel?duelUpdate(dt):oU(dt);driveFight=(dt,t)=>F&&F.duel?duelDrive(dt,t):oD(dt,t);
  Object.defineProperties(window.__sc,Object.getOwnPropertyDescriptors({DM,DU,DA,DUEL,DuelSim,DuelBot,duelGo,duelMenu,xh,cam,get S_(){return DM.S},duelZone,duelCam}))}
 if(NM&&NM.n)duelMenu();else{const t=setInterval(()=>{if(NM&&NM.n){clearInterval(t);duelMenu()}},100)}
