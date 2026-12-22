@@ -2403,8 +2403,9 @@ function netSheet(pick){const host=NET.role==='host';
  <div class="muted" style="font-size:12px;margin-top:6px">Both mechs have equal stats. Best of 3 rounds.</div>`}
 function netCheckStart(){if(NET.role==='host'&&NET.my.ready&&NET.fr.r&&netFriendHere()&&!DM.on&&NET.stage==='lobby')netGo()}
 function netGo(){const seed=(Date.now()&0xffffff)||1;NET.mn=(NET.mn||0)+1;netLaunch(seed,true)}
-function netLaunch(seed,send){NET.rm={me:false,fr:false};NET.my.ready=false;NET.gLd=false;NET.evOut=[];NET.lastQ=-1;NET.q=0;NET.rin={mx:0,mz:0,aim:0};NET.pend=0;NET.pdash=null;NET.stale=0;
- DM.net=true;DM.seed=seed;DM.foe=NET.fr.ch;DM.fpaint=NET.fr.p;DM.fin=false;NET.rxT=nowMs();netBanner('');
+function wl(src,w,m){(NET.wl||(NET.wl=[])).push([src,(w||[]).join(),m.sd,m.q|0,DM.S.round,Math.round(performance.now())]);if(NET.wl.length>60)NET.wl.shift()}
+function netLaunch(seed,send){(NET.ll||(NET.ll=[])).push({seed,send,fin:DM.fin,mn:NET.mn|0,t:Math.round(performance.now())});NET.rm={me:false,fr:false};NET.my.ready=false;NET.gLd=false;NET.evOut=[];NET.lastQ=-1;NET.q=0;NET.rin={mx:0,mz:0,aim:0};NET.pend=0;NET.pdash=null;NET.stale=0;
+ DM.net=true;DM.seed=seed;DM.endT=0;/* the old finished sim must not run its end-of-match timer under the new seed */DM.foe=NET.fr.ch;DM.fpaint=NET.fr.p;DM.fin=false;NET.rxT=nowMs();netBanner('');
  if(send)netSend({k:'go',ar:DM.arena,seed,mn:NET.mn});duelGo()}
 function netRematch(){if(NET.rm.me)return;NET.rm.me=true;netSend({k:'rm'});const b=document.getElementById('dRm');if(b)b.textContent='WAITING FOR FRIEND…';if(NET.role==='host'&&NET.rm.fr)netGo()}
 function netBegun(){if(NET.role==='guest')netSend({k:'ld'})}
@@ -2420,9 +2421,9 @@ function netMsg(d){if(!d||typeof d!=='object')return;NET.rxT=nowMs();const Sm=DM
  case'use':if(NET.role==='host')NET.pend=1;break;
  case'dash':if(NET.role==='host')NET.pdash=[finN(d.dx,-1,1,0),finN(d.dz,-1,1,0)];break;
  case's':if(NET.role==='guest')netApply(d);break;
- case'ev':if(NET.role==='guest'&&DM.on&&Array.isArray(d.e)&&d.sd===DM.seed){Sm.ev.length=0;for(const e of d.e)if(e&&typeof e==='object'){Sm.ev.push(e);if(e.k==='end'&&Array.isArray(e.w))Sm.wins=e.w.slice(0,2)}duelEvents()}break;
+ case'ev':if(NET.role==='guest'&&DM.on&&Array.isArray(d.e)&&d.sd===DM.seed){Sm.ev.length=0;for(const e of d.e)if(e&&typeof e==='object'){Sm.ev.push(e);if(e.k==='end'&&Array.isArray(e.w))Sm.wins=e.w.slice(0,2);wl('ev',e.w,d)}duelEvents()}break;
  case'rnd':if(NET.role==='guest'&&DM.on&&d.sd===DM.seed){resetRound();Sm.bolts.length=0;Sm.atk.length=0;Sm.phase='ready';Sm.rdy=1.6;DM.rdyShown=0}break;
- case'end':if(NET.role==='guest'&&DM.on&&!DM.fin&&d.sd===DM.seed){if(Array.isArray(d.w))Sm.wins=d.w.slice(0,2);duelMatchEnd()}break;
+ case'end':if(NET.role==='guest'&&DM.on&&!DM.fin&&d.sd===DM.seed){if(Array.isArray(d.w)){Sm.wins=d.w.slice(0,2);wl('end',d.w,d)}duelMatchEnd()}break;
  case'rm':NET.rm.fr=true;if(NET.role==='host'&&NET.rm.me)netGo();break;
  case'menu':if(DM.on||DM.fin||NET.stage==='lobby')netToLobby(false);break;
  case'bye':alertBar('Your friend left the game.');netQuit(false);break}}
@@ -2443,9 +2444,11 @@ function netApply(s){const Sm=DM.S;if(!DM.on||!s||!Array.isArray(s.P)||s.P.lengt
  // the host is already playing a new match but this phone is still on the old result sheet (the 'go' message did not get through): join it
  // snapshots from an EARLIER match can be replayed after a re-link: never let them overwrite this one
  if(s.mn<(NET.mn||0)||(s.sd!==DM.seed&&s.mn===(NET.mn||0)))return;
+ // this match is already over on this phone: late snapshots must not change the result it shows
+ if(DM.fin&&s.sd===DM.seed)return;
  if(DM.fin&&s.mn>(NET.mn||0)){NET.mn=s.mn;DM.arena=DM.arena;netLaunch(s.sd,false);return}
  NET.lastQ=s.q;
- const ph=['ready','go','end'][s.ph]||'ready';Sm.phase=ph;Sm.rdy=s.rd;Sm.round=s.rn;Sm.wins=s.w;Sm.winner=s.wi;Sm.kind=s.kd;if(ph!=='go'||Math.abs(Sm.t-s.t)>.12)Sm.t=s.t;
+ const ph=['ready','go','end'][s.ph]||'ready';Sm.phase=ph;Sm.rdy=s.rd;Sm.round=s.rn;Sm.wins=s.w;wl('s',s.w,s);Sm.winner=s.wi;Sm.kind=s.kd;if(ph!=='go'||Math.abs(Sm.t-s.t)>.12)Sm.t=s.t;
  s.P.forEach((q,i)=>{const p=Sm.P[i],mine=i===DM.my,e=Math.hypot(q[0]-p.x,q[1]-p.z);
   if(e>6||ph!=='go'){p.x=q[0];p.z=q[1]}else{const k=mine?.2:.55;p.x+=(q[0]-p.x)*k;p.z+=(q[1]-p.z)*k}
   p.vx=q[2];p.vz=q[3];p.hp=q[4];p.part.head=q[5];p.part.armL=q[6];p.part.armR=q[7];p.part.legs=q[8];p.ch=q[9];p.lock=q[10];p.dashCd=q[11];if(!mine)p.aim=q[12];p.hits=q[13];p.shots=q[14];p.dashT=q[15];p.dx=q[16];p.dz=q[17]});
@@ -2889,7 +2892,7 @@ function duelBegin(){
  $('dN1').textContent=NR.name.toUpperCase();$('dH0').textContent='';$('pop').className='cen';$('pop').textContent='';
  const h=$('dHint');h.style.display='block';h.innerHTML='LEFT THUMB: MOVE (FLICK = DASH)<br>RIGHT THUMB: SLIDE TO AIM<br><span style="color:var(--cyan)">HITS CHARGE THE BIG BUTTON</span>';setTimeout(()=>{h.style.display='none'},5500);
  FPS.begin();Sm.rdy=1.8;if(DM.net)netBegun()}
-function duelMatchEnd(){if(DM.fin)return;DM.fin=true;FPS.end();const Sm=DM.S,I=DM.my,J=1-I,w=Sm.wins[I],l=Sm.wins[J],won=w>l;
+function duelMatchEnd(){if(DM.fin)return;DM.fin=true;FPS.end();const Sm=DM.S,I=DM.my,J=1-I,w=Sm.wins[I],l=Sm.wins[J],won=w>l;DM.endLog={w:Sm.wins.slice(),my:I,seed:DM.seed,mn:DM.net?NET.mn:0,rd:Sm.round,net:!!DM.net};
  const T_=DM.net?NET.tally:DM.tally;if(won)T_.you++;else if(l>w)T_[DM.net?'them':'cpu']++;if(!DM.net)store.set('sc_duel_tally',JSON.stringify(DM.tally));
  $('resSheet').innerHTML=`<h1 style="color:${won?'var(--green)':'var(--red)'}">${won?'YOU WIN!':l>w?'YOU LOSE':'DRAW'}</h1><div class="hr"></div><table class="big"><tr><td class="muted">ROUNDS</td><td>${w} : ${l}</td></tr><tr><td class="muted">SERIES VS ${DM.net?'FRIEND':'COMPUTER'}</td><td>${T_.you} : ${DM.net?T_.them:T_.cpu}</td></tr><tr><td class="muted">YOUR HIT RATE</td><td>${Math.round(Sm.P[I].hits/Math.max(1,Sm.P[I].shots)*100)}%</td></tr></table><div class="hr"></div><div class="row"><button data-act="dMenu">MENU</button><button class="pri" data-act="dGo" style="flex:2" id="dRm">${DM.net&&NET.rm.me?'WAITING FOR FRIEND…':'REMATCH'}</button></div>`;
  show('res');mode='fight';bnd.visible=true;xh.visible=false}
