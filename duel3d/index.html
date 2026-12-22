@@ -2395,7 +2395,8 @@ function netLaunch(seed,send){NET.rm={me:false,fr:false};NET.my.ready=false;NET.
  if(send)netSend({k:'go',ar:DM.arena,seed});duelGo()}
 function netRematch(){if(NET.rm.me)return;NET.rm.me=true;netSend({k:'rm'});const b=document.getElementById('dRm');if(b)b.textContent='WAITING FOR FRIEND…';if(NET.role==='host'&&NET.rm.fr)netGo()}
 function netBegun(){if(NET.role==='guest')netSend({k:'ld'})}
-/* ---- messages ---- */
+/* ---- messages ----
+  End-of-round, end-of-match and event messages carry the match's seed. After a link is dropped and scanned again the kit can hand a phone messages from an EARLIER match; without the seed a replayed 'end' showed the old result sheet in the middle of a new match. */
 function netMsg(d){if(!d||typeof d!=='object')return;NET.rxT=nowMs();const Sm=DM.S;
  switch(d.k){
  case'pk':{NET.fr.ch=CHK.includes(d.ch)?d.ch:'bruiser';NET.fr.p=finN(d.p,0,PAINTS.length-1,0)|0;NET.fr.r=d.r?1:0;NET.fr.has=true;if(NET.role==='guest'&&Number.isInteger(d.ar)&&d.ar>=1&&d.ar<=ARN.length)DM.arena=d.ar;
@@ -2406,9 +2407,9 @@ function netMsg(d){if(!d||typeof d!=='object')return;NET.rxT=nowMs();const Sm=DM
  case'use':if(NET.role==='host')NET.pend=1;break;
  case'dash':if(NET.role==='host')NET.pdash=[finN(d.dx,-1,1,0),finN(d.dz,-1,1,0)];break;
  case's':if(NET.role==='guest')netApply(d);break;
- case'ev':if(NET.role==='guest'&&DM.on&&Array.isArray(d.e)){Sm.ev.length=0;for(const e of d.e)if(e&&typeof e==='object'){Sm.ev.push(e);if(e.k==='end'&&Array.isArray(e.w))Sm.wins=e.w.slice(0,2)}duelEvents()}break;
- case'rnd':if(NET.role==='guest'&&DM.on){resetRound();Sm.bolts.length=0;Sm.atk.length=0;Sm.phase='ready';Sm.rdy=1.6;DM.rdyShown=0}break;
- case'end':if(NET.role==='guest'&&DM.on&&!DM.fin){if(Array.isArray(d.w))Sm.wins=d.w.slice(0,2);duelMatchEnd()}break;
+ case'ev':if(NET.role==='guest'&&DM.on&&Array.isArray(d.e)&&d.sd===DM.seed){Sm.ev.length=0;for(const e of d.e)if(e&&typeof e==='object'){Sm.ev.push(e);if(e.k==='end'&&Array.isArray(e.w))Sm.wins=e.w.slice(0,2)}duelEvents()}break;
+ case'rnd':if(NET.role==='guest'&&DM.on&&d.sd===DM.seed){resetRound();Sm.bolts.length=0;Sm.atk.length=0;Sm.phase='ready';Sm.rdy=1.6;DM.rdyShown=0}break;
+ case'end':if(NET.role==='guest'&&DM.on&&!DM.fin&&d.sd===DM.seed){if(Array.isArray(d.w))Sm.wins=d.w.slice(0,2);duelMatchEnd()}break;
  case'rm':NET.rm.fr=true;if(NET.role==='host'&&NET.rm.me)netGo();break;
  case'menu':if(DM.on||DM.fin||NET.stage==='lobby')netToLobby(false);break;
  case'bye':alertBar('Your friend left the game.');netQuit(false);break}}
@@ -2422,7 +2423,7 @@ function netSnap(){const Sm=DM.S;return{k:'s',q:++NET.q,t:r2(Sm.t),ph:Sm.phase==
  b:Sm.bolts.map(b=>[b.id,b.from,r2(b.t),r2(b.at),r2(b.ex),r2(b.ey),r2(b.ez)]),
  a:Sm.atk.map(a=>[a.id,KI.indexOf(a.k),a.from,r2(a.t),r2(a.pw),a.g.map(r2),a.dir,a.hit?1:0,a.dd.slice(),a.done?1:0])}}
 function netTick(dt){const t=nowMs(),g=NET.role==='guest';
- if(!g){if(NET.evOut.length){netSend({k:'ev',e:NET.evOut});NET.evOut=[]}if(t-NET.lastSnap>=33){NET.lastSnap=t;netSend(netSnap(),true)}}
+ if(!g){if(NET.evOut.length){netSend({k:'ev',e:NET.evOut,sd:DM.seed});NET.evOut=[]}if(t-NET.lastSnap>=33){NET.lastSnap=t;netSend(netSnap(),true)}}
  else if(t-NET.lastIn>=33){NET.lastIn=t;const li=NET.li||localInput();netSend({k:'in',mx:r2(li.mx),mz:r2(li.mz),aim:li.aim},true)}}
 /* ---- guest: take a snapshot, move ahead of it between snapshots ---- */
 function netApply(s){const Sm=DM.S;if(!DM.on||!s||!Array.isArray(s.P)||s.P.length!==2||s.q<=NET.lastQ)return;NET.lastQ=s.q;
@@ -2753,7 +2754,7 @@ function duelUpdate(dt){const Sm=DM.S,I=DM.my,J=1-I;F.t=Sm.t;F.hp=Sm.P[I].hp;F.r
  else if(Sm.phase==='ready'){DM.acc=0;const was=DM.rdyShown;if(Sm.rdy>.55&&!was){DM.rdyShown=1;popup('ROUND '+(Sm.round+1),'')}if(Sm.rdy<=.55&&DM.rdyShown!==2){DM.rdyShown=2;popup('FIGHT!','');sfx('go')}if(GU)netGuestAdvance(dt);else Sm.step(dt,[{},{}]);if(Sm.phase==='go')DM.rdyShown=0}
  else if(Sm.phase==='go'){if(GU)netGuestAdvance(dt);else{DM.acc+=dt;let n=0;while(DM.acc>=1/60&&n++<6){DM.acc-=1/60;const inp=[];inp[I]=localInput();inp[J]=NT?netRemote():DM.bot.step(1/60,Sm);if(inp[I].use&&Sm.ready(I))DU.use=0;Sm.step(1/60,inp);if(NT)netOut(Sm.ev);duelEvents()}}}
  else{DM.endT+=dt;
-  if(!GU&&DM.endT>(Sm.over()?4.2:2.8)){if(Sm.over()){duelMatchEnd();if(NT)netSend({k:'end',w:Sm.wins})}else if(!DM.fin){resetRound();Sm.next();DM.rdyShown=0;if(NT)netSend({k:'rnd'})}}}
+  if(!GU&&DM.endT>(Sm.over()?4.2:2.8)){if(Sm.over()){duelMatchEnd();if(NT)netSend({k:'end',w:Sm.wins,sd:DM.seed})}else if(!DM.fin){resetRound();Sm.next();DM.rdyShown=0;if(NT)netSend({k:'rnd',sd:DM.seed})}}}
  if(NT)netTick(dt);
  const p=Sm.P[I],z=duelZone(p.aim);xhM.color.setHex(z==='head'?0xFFE040:z==='body'?0x7FF5FF:0x8DFF9E);
  updDuelHud()}
