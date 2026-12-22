@@ -2802,8 +2802,131 @@ if(NM&&NM.n)duelMenu();else{const t=setInterval(()=>{if(NM&&NM.n){clearInterval(
  for(const n of['dMe','dArena','dPaint']){const o=A[n];A[n]=function(el){if(NET.stage==='lobby'){NET.my.ready=false}const r=o.call(this,el);if(NET.stage==='lobby')netPick();return r}}}
 Object.assign(window.__sc,{NET,netMsg,netApply,netSnap,netGo})
 /* ---------- joined app: back to the front screen, and the front screen's two duel buttons ----------
- duel/#friend goes straight to PLAY A FRIEND; duel/#practise (or no hash) shows the duel menu with the computer. */
+ duel/#friend goes straight to PLAY A FRIEND; duel/#practise goes to the practise screen with the computer (the Fight night screens' uFriend and uPrac when they exist). */
 A.home=()=>{if(NET.stage==='off'||confirm('Leave this duel?'))location.href='../'};
-if(/(^|[#&])friend(&|=|$)/.test(location.hash)){let n=0;const t=setInterval(()=>{if(NM&&NM.n&&(window.ML||++n>40)){clearInterval(t);setTimeout(()=>A.nStart(),250)}},150)}
+{const want=/(^|[#&])friend(&|=|$)/.test(location.hash)?'friend':/(^|[#&])practise(&|=|$)/.test(location.hash)?'practise':'';
+ if(want){let n=0;const t=setInterval(()=>{if(NM&&NM.n&&(window.ML||++n>40)&&(want==='practise'||A.nStart)){clearInterval(t);setTimeout(()=>{if(want==='friend')(A.uFriend||A.nStart)();else if(A.uPrac)A.uPrac()},250)}},150)}}
+
+/* ---------- the game's name: the one place the screens read it from ---------- */
+const GAME_NAME='SCRAP CAPITAL';
+/* ---------- style C, "Fight night": how every screen looks ----------
+ Joined last, over the solo game or the duel (tools/build.mjs --ui). It only redraws screens: the rules, money, saves and the data-act names are the game's own.
+ Panels sit at the bottom of an upright phone and on the right of one on its side; frameMech() then moves the camera so the mech fills the space that is left. */
+const uClamp=(v,a,b)=>Math.max(a,Math.min(b,v)),UI=window.SCUI||'ui/',uImg=n=>`${UI}${n}.webp`,hasDuel=typeof duelMenu==='function';
+document.body.classList.add('fn');
+const low=s=>{s=String(s).toLowerCase();return(s.charAt(0).toUpperCase()+s.slice(1)).replace(/\bhp\b/g,'HP').replace(/\bcr\b/g,'CR')};
+const uCards=(list,cls='')=>`<div class="cards ${cls}">${list.join('')}</div>`;
+const uCard=(o)=>`<button class="pcard ${o.on?'sel':''} ${o.cls||''}" ${o.act} ${o.off?'disabled':''} ${o.on!==undefined?`aria-pressed="${!!o.on}"`:''}>${o.img?`<img src="${uImg(o.img)}" alt="">`:'<span class="plus" aria-hidden="true">+</span>'}${o.tag?`<em>${o.tag}</em>`:''}<span class="tx"><b>${o.name}</b>${o.sub?`<small>${o.sub}</small>`:''}</span></button>`;
+const uBtn=(act,big,small='',cls='')=>`<button ${act} class="${cls}"><span>${big}</span>${small?`<small>${small}</small>`:''}</button>`;
+const uHp=()=>{const h=Math.round(startHP()),m=maxHP();return`<div class="hpl"><span>Health ${h}/${m}</span><u><i style="width:${Math.round(h/m*100)}%"></i></u><span>Ejects ${G.ejects}</span></div>`};
+const uBoard=()=>`<div class="led board"><div>Day<b>${G.day>DAYS?'Boss':G.day+'/'+DAYS}</b></div><div>Cash<b>${fmt(G.cash)}</b></div><div>Vault<b>${fmt(G.vault)}</b></div><div>Mech<b>${fmt(mechVal())}</b></div></div>`;
+const uPaints=()=>`<div class="paints" role="group" aria-label="Paint">${PAINTS.map((p,i)=>`<button data-act="${hasDuel?'uPaint':'pickP'}" data-p="${i}" class="${(G.paint||0)===i?'sel':''}" aria-pressed="${(G.paint||0)===i}" style="background:linear-gradient(115deg,#${p[1].toString(16).padStart(6,'0')} 62%,#${p[2].toString(16).padStart(6,'0')} 63%)" aria-label="${low(p[0])}"></button>`).join('')}</div>`;
+const uBars=b=>`<div class="stats">${['Armour','Speed','Dodge'].map((n,i)=>`<div><span>${n}</span><u role="img" aria-label="${b[i]} out of 5">${[1,2,3,4,5].map(k=>`<i class="${k<=b[i]?'on':''}"></i>`).join('')}</u></div>`).join('')}</div>`;
+
+/* ---------- which screens hide the 3D view, and the camera that keeps the mech in the clear ---------- */
+let uScr='';const uCover=()=>uScr==='menu'||uScr==='pre';
+{const s0=show;show=id=>{s0(id);uScr=id;document.body.dataset.scr=id;if(id==='res')uDress($('resSheet'));if(id==='hud')uRival();frameMech.dirty=true}
+ const r0=R.render;R.render=function(...a){if(uCover())return;return r0.apply(R,a)}}
+/* Finds the space no panel covers, measures the mech on screen, and slides and zooms the picture so the whole mech fits there. */
+function frameMech(){const f=frameMech,w=host.clientWidth,h=host.clientHeight,on=mode==='garage'&&['base','pick','res','end','dmenu'].includes(uScr)&&w&&h;
+ if(!on){if(f.on){cam.clearViewOffset();cam.aspect=w/h;cam.updateProjectionMatrix();f.on=false;f.v=null}return}
+ if(f.dirty||--f.n<0||f.w!==w||f.h!==h){f.n=20;f.dirty=false;f.w=w;f.h=h;
+  const sc=$('s-'+uScr),sh=sc.querySelector('.sheet'),tp=sc.querySelector('.top .board')||sc.querySelector('.top'),s=sh&&sh.getBoundingClientRect(),t=tp&&tp.offsetHeight?tp.getBoundingClientRect():null;
+  const side=s&&s.left>w*.3;f.r={l:0,r:side?s.left:w,t:t?t.bottom:0,b:side?h:s&&s.height?s.top:h};
+  const nm=typeof NM!=='undefined'&&NM,nr=typeof NR!=='undefined'&&NR,o=nm?(typeof viewR!=='undefined'&&viewR&&nr?nr.root:nm.root):me.g;f.o=o;o.updateMatrixWorld(true);
+  const b=f.box||(f.box=new T.Box3());b.makeEmpty();o.traverse(m=>{if(m.isMesh&&m.visible&&m.geometry&&m.geometry.attributes.position&&!m.isInstancedMesh){if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();const q=m.geometry.boundingBox;if(!q||q.isEmpty())return;const k=f.tmp||(f.tmp=new T.Box3());k.copy(q).applyMatrix4(m.matrixWorld);if(k.max.y-k.min.y<40&&k.max.x-k.min.x<40&&isFinite(k.max.y))b.union(k)}});
+  f.H=b.isEmpty()?13:uClamp(b.max.y,8,20);f.X=o.position.x;f.Z=o.position.z;f.W=b.isEmpty()?8:uClamp(Math.max(b.max.x-b.min.x,b.max.z-b.min.z)/2,4,11)}
+ cam.clearViewOffset();cam.aspect=w/h;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+ const P=(x,y,z)=>{const v=(f.p||(f.p=new T.Vector3())).set(x,y,z).project(cam);return[(v.x+1)/2*w,(1-v.y)/2*h]},e=cam.matrixWorld.elements;
+ const top=P(f.X,f.H,f.Z)[1],bot=P(f.X,0,f.Z)[1]+h*.012,c=P(f.X,f.H/2,f.Z)[0],wd=Math.abs(P(f.X+e[0]*f.W,f.H/2,f.Z+e[2]*f.W)[0]-c)*2,r=f.r,fw=r.r-r.l,fh=r.b-r.t;
+ const z=uClamp(Math.min(fh*.94/Math.max(1,bot-top),fw*.96/Math.max(1,wd)),.42,1.5),want=[c-(r.l+fw/2)/z,(top+bot)/2-(r.t+fh/2)/z,z],k=f.v?.18:1;
+ f.v=f.v?f.v.map((q,i)=>q+(want[i]-q)*k):want;f.on=true;cam.setViewOffset(w,h,f.v[0],f.v[1],w/f.v[2],h/f.v[2]);cam.updateProjectionMatrix()}
+frameMech.n=0;{const s0=step;step=(dt,t)=>{s0(dt,t);if(!uCover())frameMech()}}
+
+/* ---------- first screen of this game ---------- */
+const uStrip=(h,sub,act)=>`<${act?'button '+act:'div'} class="strip"><span class="h">${h}</span><span>${sub}</span></${act?'button':'div'}>`;
+menu=()=>{const sv=hasDuel?null:load();
+ $('s-menu').innerHTML=`<div class="po"><img src="${uImg(hasDuel?'versus':'solo')}" alt=""></div><div class="led logo">${GAME_NAME}</div><div class="sheet" id="menuSheet">${uStrip(hasDuel?'DUEL':'SOLO',hasDuel?'One against one<br>Best of 3':'10 fights, then the boss<br>Highest score wins')}<div class="act two">${hasDuel?uBtn('data-act="uFriend"','PLAY A FRIEND','Same Wi-Fi','go')+uBtn('data-act="uPrac"','PRACTISE','Against the computer','lt'):sv?uBtn('data-act="cont"','CARRY ON',sv.day>DAYS?'The boss is waiting':'Day '+sv.day+' of '+DAYS,'go')+uBtn('data-act="new"','NEW RUN','Replaces your saved run','lt'):uBtn('data-act="new"','NEW RUN','Pick your mech','go')}</div>
+ <div class="bar2">${A.home?'<button data-act="home">Home</button>':''}<button data-act="uSet">Settings</button><button data-act="${hasDuel?'uHowDuel':'how'}">How to play</button><button data-act="uCred">Credits</button></div></div>`;
+ show('menu');applyMyLoadout()};
+/* settings, credits and other panels share one sheet over the screen */
+const uSheet=(t,html)=>{$('modalSheet').innerHTML=`<h1>${t}</h1>${html}<button class="wide" data-act="close">Close</button>`;$('modal').classList.add('on')};
+Object.assign(A,{
+ uPrac(){uIn=true;duelMenu()},uFriend(){uIn=true;A.nStart()},uFront(){uIn=false;menu()},
+ uSet(){const K=window.SCLOOK;uSheet('SETTINGS',`${K?`<h2>Graphics</h2><p>${K.note?'These were turned down because this phone was struggling. You can change them back.':'Ultra looks best. Pick Low or Mid if fights are jerky.'}</p><div class="seg" role="group" aria-label="Graphics">${K.NAMES.map(n=>`<button data-act="${A.sGfx?'sGfx':'tGfx'}" data-i="${n}" class="${K.cur===n?'sel':''}" aria-pressed="${K.cur===n}">${low(n)}</button>`).join('')}</div>`:''}<h2>Sound and picture</h2><div class="seg"><button data-act="uSnd">Sound: ${sndOn?'on':'off'}</button><button data-act="uPix">Pixels: ${low(pixTxt())}</button></div>${A.moveRun||A.haveCode?`<h2>Your run</h2><div class="seg">${A.moveRun?'<button data-act="moveRun">Move my run</button>':''}${A.haveCode?'<button data-act="haveCode">I have a code</button>':''}</div>`:''}`)},
+ uSnd(){A.snd();A.uSet()},uPix(){A.pix();A.uSet()},
+ uCred(){uSheet('CREDITS',uCredits())},
+ uHowDuel(){uSheet('HOW TO DUEL',uHowDuel())}});
+const uCredits=()=>`<img class="team" src="${uImg('team')}" alt="Strider, Bruiser and Juggernaut in the Junkyard"><p class="cr">A game by <b>noxidgames</b></p><p class="cr"><b>Louis</b> and <b>Oscar</b><span>Gameplay, usability, testing and ideas throughout</span></p>`;
+const uHowDuel=()=>`<ul class="how"><li><b>Left thumb</b>Push up to close in, down to back off, sideways to circle. A quick flick dashes.</li><li><b>Right thumb</b>Slide up for the cockpit, sideways for an arm, down for the legs.</li><li><b>Big button</b>Your attack. It changes with how far away they are, and your hits charge it up.</li><li><b>To win</b>Take two rounds out of three. Both mechs have equal stats.</li></ul>`;
+let uIn=false;
+
+/* ---------- mech picker ---------- */
+renderPick=()=>{const c=G.chassis,d=CHS[c];
+ $('pickSheet').innerHTML=`<div class="hd"><h1>${d.n}</h1><b>${low(d.tag)}</b></div><p>${d.d}</p>${uBars(d.bar)}${uCards(CHK.map(k=>uCard({act:`data-act="pickC" data-c="${k}"`,img:'mech_'+k,name:low(CHS[k].n),on:c===k})),'three')}${uPaints()}<div class="act">${uBtn('data-act="menu"','Back')}${uBtn('data-act="begin"','START RUN','','go x2')}</div>`;
+ applyMyLoadout();show('pick')};
+
+/* ---------- garage: parts, shop, bank and repair ---------- */
+let uSlot=null;const uStat=(t,l)=>sstat(t,l).replace('/s','/sec');
+const uShop=()=>{const i=uSlot,s=G.slots[i];
+ if(!s)return`<div class="hd"><h1>ADD A PART</h1><b>Slot ${i+1}</b></div>${uCards(Object.keys(COST).map(t=>uCard({act:`data-act="buy" data-i="${i}" data-t="${t}"`,img:'part_'+t,tag:fmt(COST[t][0]),name:low(NAME[t]),sub:`${DESC[t]}<br><i>${uStat(t,1)}</i>`,off:funds()<COST[t][0]})),'shop')}<div class="act">${uBtn('data-act="close"','Back')}<div class="note">You can spend ${fmt(funds())}. Cash goes first, then the vault.</div></div>`;
+ const nx=s.lvl<3,c=nx?COST[s.type][s.lvl]:0,a=statRows(s.type,s.lvl),b=nx?statRows(s.type,s.lvl+1):null;
+ return`<div class="upg"><img src="${uImg('part_'+s.type)}" alt=""><div><h1>${NAME[s.type]}</h1><p>${DESC[s.type]}</p></div></div><table><tr><td>Level</td><td>${s.lvl}</td><td>${nx?s.lvl+1:'Max'}</td></tr>${a.map((r,k)=>`<tr><td>${low(r[0])}</td><td>${low(r[1])}</td><td>${b?low(b[k][1]):''}</td></tr>`).join('')}</table><div class="act">${uBtn('data-act="close"','Back')}${uBtn(`data-act="sell" data-i="${i}"`,'Sell','+'+fmt(s.val*SELL)+' cash')}${nx?uBtn(`data-act="up" data-i="${i}" ${funds()<c?'disabled':''}`,'UPGRADE',fmt(c)+(funds()<c?`, you have ${fmt(funds())}`:''),'go x2'):'<div class="note">This part is as good as it gets.</div>'}</div>`};
+const uBank=()=>{const seg=(act,main)=>`<div class="seg">${[[.25,'25%'],[.5,'Half'],[1,'All']].map(p=>`<button data-act="${act}" data-p="${p[0]}"${p[0]===1&&main?' class="go"':''}>${p[1]}<small>${fmt((act==='deposit'?G.cash:G.vault)*p[0])}</small></button>`).join('')}</div>`;
+ return`<div class="duo"><div><span>Cash</span><b>${fmt(G.cash)}</b><small>Lost if you are destroyed</small></div><div class="safe"><span>Vault</span><b>${fmt(G.vault)}</b><small>Safe, +${fmt(G.vault*INTEREST)} next fight</small></div></div>${G.cash>=1?'<h2>Bank your cash</h2>'+seg('deposit',1):'<p>No cash to bank. Win a fight to earn some.</p>'}${G.vault>=1?'<h2>Take out, free</h2>'+seg('withdraw'):''}`};
+const uRepair=()=>G.bill>0?`<p>Repair bill <b>${fmt(G.bill)}</b>. You can skip it, but the damage follows you into the next fight and lowers your mech's value.</p><div class="act one">${uBtn(`data-act="repair" ${funds()<1?'disabled':''}`,funds()>=G.bill?'REPAIR IT ALL':'REPAIR SOME','Costs '+fmt(Math.min(G.bill,funds())),'go')}</div>`:'<p>Nothing to repair. Damage you take in a fight adds to the bill.</p>';
+renderBase=()=>{applyMyLoadout();const boss=G.day>DAYS,t=(k,n,s)=>uBtn(`data-act="tab" data-t="${tab===k?'m':k}" aria-pressed="${tab===k}"`,tab===k?'Parts':n,tab===k?'Go back':s,tab===k?'lt':''),tries=G.bossTries===undefined?3:G.bossTries;
+ $('baseTop').innerHTML=uBoard()+'<button class="mn" data-act="menu">Menu</button>';
+ $('baseSheet').innerHTML=uSlot!==null?uShop():`${uHp()}${tab==='b'?uBank():tab==='r'?uRepair():uCards(G.slots.map((s,i)=>s?uCard({act:`data-act="slot" data-i="${i}"`,img:'part_'+s.type,tag:'LEVEL '+s.lvl,name:low(NAME[s.type]),sub:uStat(s.type,s.lvl)}):uCard({act:`data-act="slot" data-i="${i}"`,name:'Add a part',sub:'Slot '+(i+1)+' is empty',cls:'none'})),'four')}
+ <div class="act">${t('b','Bank',fmt(G.cash)+' at risk')}${t('r','Repair',G.bill>0?'Costs '+fmt(G.bill):'All good')}${boss?uBtn('data-act="boss"','THE BOSS',tries+(tries===1?' try left':' tries left'),'go x2'):uBtn('data-act="pre"','FIGHT','','go x2')}</div>${boss?'<button class="wide" data-act="skipBoss">Skip the boss and see your score</button>':''}`;
+ show('base')};
+slotModal=i=>{uSlot=i;renderBase()};
+{const back=(n,after)=>{const f=A[n];A[n]=el=>{uSlot=null;f(el);if(after)after()}};for(const n of['buy','sell','menu','pre','cont','begin','boss'])if(A[n])back(n);
+ for(const n of['pre','boss']){const f=A[n];A[n]=el=>{tab='m';f(el)}}
+ A.close=()=>{closeModal();if(uSlot!==null&&uScr==='base'){uSlot=null;renderBase()}};
+ const tb=A.tab;A.tab=el=>{uSlot=null;tb(el)}}
+
+/* ---------- pick a rival ---------- */
+const uKey=o=>'rival_'+(typeof RKEY!=='undefined'?RKEY[o.tier*3+o.variant]:['pompom','beetle','duck','rustbucket','sentry','patchwork','crab','hound','warden','needle','mantis','viper'][o.tier*3+o.variant]);
+renderPre=()=>{const opps=['easy','std','hard','deadly'].map(t=>opponent(t,G.day)),o=opps.find(q=>q.type===sel)||opps[1];pre.o=opps;
+ $('s-pre').querySelector('.po')||$('s-pre').insertAdjacentHTML('afterbegin','<div class="po"><img alt=""></div>');$('s-pre').querySelector('.po img').src=uImg(uKey(o));
+ $('preTop').innerHTML=`<div class="led board"><div>Day<b>${G.day}/${DAYS}</b></div><div>Arena<b>${low(ARN[arenaFor(G.day)])}</b></div><div>Your health<b>${Math.round(startHP())}/${maxHP()}</b></div></div>`;
+ $('preSheet').innerHTML=`<div class="strip th${o.tl}"><span class="h">${o.name}</span><span>${low(o.threat)} threat<br>Prize ${fmt(o.prize)}</span></div>${uCards(opps.map(q=>uCard({act:`data-act="opp" data-t="${q.type}"`,img:uKey(q),tag:low(q.threat),name:low(q.name),sub:`Prize ${fmt(q.prize)}<br>${Math.round(q.hp)} health`,on:q===o,cls:'th'+q.tl})),'rivals')}<p>Perfect dodges add up to half the prize again.</p><div class="act">${uBtn('data-act="base"','Back')}${uBtn('data-act="fight"','FIGHT','','go x2')}</div>`;
+ show('pre')};
+
+/* ---------- fight display, solo ---------- */
+$('s-hud').querySelector('.top').innerHTML='<div class="vs"><div class="me"><div class="nm"><span>You</span><b id="hpT"></b></div><div class="bar hp"><i id="hpB"></i></div></div><div class="led tm"><b id="tm">45</b></div><div class="ri"><div class="nm"><b id="rhT"></b><span id="rhN">Rival</span></div><div class="bar rh"><i id="rhB"></i></div></div></div><div class="sub"><span>Repairs <b id="bill">0</b></span><span>Accuracy <b id="acc">0%</b></span></div>';
+const uRival=()=>{$('rhN').textContent=F&&F.opp?(F.boss?'The boss':low(F.opp.name||'Rival')):'Rival'};
+
+/* ---------- results: the game writes its own rows and buttons; this lays them out ---------- */
+function uDress(sh){if(!sh||sh.querySelector('.rs'))return;const h=sh.querySelector('h1'),rows=[...sh.querySelectorAll('tr')].map(r=>[...r.cells].map(c=>c.textContent)),btn=[...sh.querySelectorAll('button')],st=sh.querySelector('.stat');if(!h)return;
+ const t=h.textContent,good=/VICTORY|WIN!|DEFEATED/.test(t),tot=st?[...st.querySelectorAll('b')].map(b=>b.textContent):null,d=document.createElement('div');d.className='rs '+(good?'good':'bad');
+ d.innerHTML=`<div class="strip"><h1 class="h">${t}</h1></div><table>${rows.map(r=>r[0]?`<tr><td>${low(r[0]).replace(' x ',' × ')}</td><td>${low(r[1])}</td></tr>`:`<tr><td colspan="2">${r[1]}</td></tr>`).join('')}</table>${tot?`<div class="led board inl"><div>Cash<b>${tot[0]}</b></div><div>Vault<b>${tot[1]}</b></div><div>Mech<b>${tot[2]}</b></div></div>`:''}<div class="act ${btn.length<2?'one':''}"></div>`;
+ btn.forEach(b=>{b.removeAttribute('style');b.className=b.classList.contains('pri')?'go x2':'';d.querySelector('.act').append(b)});sh.replaceChildren(d)}
+
+/* ---------- score card ---------- */
+endCard=()=>{const mv=mechVal(),score=G.vault+G.cash+mv,acc=G.shots?Math.round(G.hits/G.shots*100):0,w=weapons().reduce((a,s)=>a+s.lvl,0),a=lv('armour'),share=score?G.vault/score:1;
+ const badge=G.destroyed?'The high roller':share>=.7?'The banker':a>w+1?'The tank':w>a+3?'Glass cannon':'The all-rounder';
+ const L=[['Vault',fmt(G.vault)],['Cash',fmt(G.cash)],['Mech value',fmt(mv)],['Winnings',fmt(G.winnings)],G.champ&&['Boss bonus',fmt(G.bossBonus)],['Style bonus',fmt(G.bonus)],['Interest',fmt(G.interest)],['Earners',fmt(G.earned)],['Wins',G.wins+'/'+G.fights],['Perfect dodges',G.perf],['Accuracy',acc+'%'],['Destroyed',G.destroyed],['Ejects used',3-G.ejects]].filter(Boolean);
+ $('endSheet').innerHTML=`<div class="hd"><h1>SCORE CARD</h1><b>${G.code}</b></div><div class="led score"><b>${fmt(score)}</b><span>${G.champ?'Champion, ':''}${G.champ?low(badge).toLowerCase():badge}, ${low(CHA().n)}</span></div><dl>${L.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl><p>Take a screenshot and compare in the group chat.</p><div class="act">${uBtn('data-act="menu"','Menu')}${uBtn('data-act="again"','Same rivals','Try to beat it')}${uBtn('data-act="new"','NEW RUN','','go x2')}</div>`;
+ show('end');sfx('win')};
+
+/* ---------- duel: mech picker, lobby and fight display ---------- */
+if(hasDuel){
+ $('s-dmenu').querySelector('.top').innerHTML='<div id="dTag" hidden></div>';
+ const steps=(list,cur,to)=>(list.indexOf(to)-list.indexOf(cur)+list.length)%list.length,mechs=()=>uCards(CHK.map(k=>uCard({act:`data-act="dMe" data-i="${steps(CHK,G.chassis||'bruiser',k)}"`,img:'mech_'+k,name:low(CHS[k].n),on:(G.chassis||'bruiser')===k})),'three');
+ const seg=(act,list,on)=>`<div class="seg">${list.map(([v,n])=>`<button data-act="${act}" data-i="${v}" class="${on===n?'sel':''}" aria-pressed="${on===n}">${low(n)}</button>`).join('')}</div>`;
+ const arena=()=>ROUNDS.length>1?`<div class="pick"><button data-act="dArena" data-i="-1" aria-label="Previous arena">◀</button><div>${low(ARN[DM.arena-1])}<small>Arena</small></div><button data-act="dArena" data-i="1" aria-label="Next arena">▶</button></div>`:'';
+ const o0=duelMenu;netSheet=()=>{const host=NET.role==='host';
+  if(NET.stage==='choose'){$('dSheet').innerHTML=`<div class="hd"><h1>PLAY A FRIEND</h1></div><p>Put both phones on the same Wi-Fi. One of you hosts and the other joins. You scan each other's code once each, then pick mechs and fight.</p><div class="act two">${uBtn('data-act="nHost"','HOST','Show your code first','go')}${uBtn('data-act="nJoin"','JOIN','Scan their code first','lt')}</div><button class="wide" data-act="uQuit">Back</button>`;return}
+  const here=netFriendHere(),fr=NET.fr;
+  $('dSheet').innerHTML=`<div class="led friend"><span>${here&&fr.has?'Friend: '+low(CHS[fr.ch].n):'Waiting for your friend'}</span><b>${here&&fr.has?(fr.r?'Ready':'Picking'):''}</b><span>${NET.tally.you} : ${NET.tally.them}</span></div>${mechs()}${uPaints()}${host?arena():`<p>Arena: ${low(ARN[DM.arena-1])}. The host picks it.</p>`}<div class="act">${uBtn('data-act="nQuit"','Leave')}${uBtn(`data-act="nReady" ${here?'':'disabled'}`,NET.my.ready?'WAITING':'READY',NET.my.ready?'Tap to cancel':'',(NET.my.ready?'lt':'go')+' x2')}</div>`};
+ duelMenu=()=>{if(!uIn&&NET.stage==='off')return menu();o0();if(NET.stage!=='off'||uScr!=='dmenu')return;
+  $('dSheet').innerHTML=`<div class="hd"><h1>${CHA().n}</h1><b>You ${DM.tally.you} : ${DM.tally.cpu} computer</b></div>${mechs()}${uPaints()}<h2>Fight against</h2>${seg('dFoe',DFOE.map(k=>[steps(DFOE,DM.foe,k),k]),DM.foe)}<h2>How good are they?</h2>${seg('uLvl',DLVL.map((l,i)=>[i,l[0]]),DLVL[DM.lvl][0])}${arena()}<div class="act">${uBtn('data-act="uFront"','Back')}${uBtn('data-act="dGo"','FIGHT','','go x2')}</div>`;frameMech.dirty=true};
+ Object.assign(A,{uLvl(el){DM.lvl=+el.dataset.i;duelMenu()},uPaint(el){G.paint=(+el.dataset.p+PAINTS.length-1)%PAINTS.length;A.dPaint(el)},uQuit(){uIn=false;A.nQuit()}});
+ $('s-dhud').querySelector('.dtop').outerHTML='<div class="top"><div class="vs"><div class="me"><div class="nm"><span>You</span><b id="dH0"></b></div><div class="bar"><u id="dB0"></u></div><div class="pips" id="dP0"></div></div><div class="led tm"><b id="dTm">45</b></div><div class="ri"><div class="nm"><b id="dH1"></b><span id="dN1">Rival</span></div><div class="bar"><u id="dB1"></u></div><div class="pips" id="dP1"></div></div></div></div>'}
+/* draw the first screen again, now in this style */
+menu();
+Object.defineProperties(window.__sc,Object.getOwnPropertyDescriptors({get uScr(){return uScr},get step(){return step},frameMech,uRender:()=>({base:renderBase,pick:renderPick,pre:renderPre})[uScr]()}));
 
 }

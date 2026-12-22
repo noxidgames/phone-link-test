@@ -1,27 +1,296 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Scrap Capital</title>
+<!-- styles: src/ui/ui.css then src/shell/shell.css -->
 <style>
-html,body{margin:0;height:100%;background:#120d09;color:#fff;font:600 14px/1.4 'Chakra Petch',system-ui,sans-serif}
-main{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:24px;max-width:420px;margin:0 auto;box-sizing:border-box}
-h1{font:800 26px/1.2 Orbitron,system-ui;color:#FFC830;text-align:center;margin:0 0 12px;text-shadow:0 0 14px #FF8A00}
-button{font:700 15px Orbitron,system-ui;color:#fff;background:#2a2118;border:3px solid #000;border-bottom-width:6px;padding:14px 8px;min-height:52px}
-button.on{background:#FFC830;color:#1A0E06}.row{display:flex;gap:8px}.row button{flex:1}
-#run{font:600 12px/1.3 system-ui;opacity:.8}#install{display:none;font-size:12px;opacity:.9}
-</style><link rel="manifest" href="./manifest.webmanifest">
+/* ---------- style C, "Fight night" (src/ui): posters, stadium scoreboard, part cards ---------- */
+@font-face{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-display:swap;src:url(ui/fonts/barlow-condensed-latin-800-italic.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(ui/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(ui/fonts/barlow-semi-condensed-latin-600-normal.woff2) format('woff2')}
+.fn{--head:'Barlow Condensed',Impact,sans-serif;--body:'Barlow Semi Condensed',Arial,sans-serif;--r:#e02c1b;--y:#ffd23a;--steel:#34383b;--card:#f0e9dc;--dark:#17120d;--panel:rgba(12,12,13,.94);--accent:#ffd23a;font:600 16px/1.3 var(--body);-webkit-text-size-adjust:100%}
+.fn .big3,.fn h1,.fn .h{font:italic 800 34px/.95 var(--head);text-shadow:none;margin:0}
+.fn h2{font:600 15px/1.2 var(--body);color:#ffe9b0;text-shadow:none;margin:2px 0 -3px}
+.fn p{margin:0;color:#e6dfd2;font-size:15px;line-height:1.3}
+.fn button{font:600 16px/1.2 var(--body);background:var(--steel);border:0;color:#fff;min-height:46px;padding:7px 12px;touch-action:manipulation}
+.fn button small{display:block;font:600 13px/1.2 var(--body);margin-top:3px;opacity:.9}
+.fn button.sel{outline:0}
+.fn button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.fn button[disabled]{opacity:.45}
+.fn button.go,.fn button.pri{background:url(ui/metal.webp) 0 0/300px,var(--r);background-blend-mode:soft-light;color:#fff}
+.fn button.lt{background:var(--card);color:var(--dark)}
+.fn .peekb{display:none!important}
+.fn .led{background:radial-gradient(circle,#ffb03a22 0 1px,transparent 1.3px) 0 0/4px 4px,#120b06;color:var(--y);text-shadow:0 0 10px #ff8a00;border:4px solid #3d4043;box-shadow:0 4px 12px #000b,inset 0 0 14px #000}
+/* scoreboard */
+.fn .top{left:0;right:0;top:0;max-width:none;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.fn .top>*{pointer-events:auto}
+.fn .board{display:flex;flex:0 1 380px;border-top:0;padding:max(5px,env(safe-area-inset-top)) 4px 5px}
+.fn .board div{flex:1 1 auto;padding:2px 8px;font-size:13px;color:#ffe9b0;white-space:nowrap}
+.fn .board b{display:block;font:700 21px/1 var(--head);color:var(--y)}
+.fn .board.inl{border:4px solid #3d4043;padding:5px 4px;flex:none}
+.fn .mn{margin-top:max(8px,env(safe-area-inset-top));background:#0f1011cc;border-radius:4px}
+/* panel: bottom of an upright phone */
+.fn .sheet{left:0;right:0;bottom:0;max-width:none;margin:0;border:0;background:linear-gradient(transparent,#0b0b0cf2 26px);padding:28px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));max-height:62vh!important;overflow:hidden auto;display:grid;gap:9px;scrollbar-width:none}
+.fn .sheet::-webkit-scrollbar{display:none}
+.fn .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.fn .hd b{font-size:15px;color:#ffe9b0}
+.fn .wide{width:100%;min-height:44px;background:#0f1011;color:#e6dfd2}
+/* (these undo the duel's own small print) */
+.fn #s-dmenu .sheet button{font-size:16px;min-height:46px;padding:7px 8px}.fn #s-dmenu .sheet .pcard{padding:0}.fn #s-dmenu .sheet .act button{min-height:60px;font-size:20px;padding:6px 10px}.fn #s-dmenu .sheet .act button.go,.fn #s-dmenu .sheet .act.two button{font-size:25px}.fn #s-dmenu .sheet .act button.x2{font-size:36px}
+.fn #s-dmenu .pick{margin:0}.fn #s-dmenu .pick div{font:700 19px/1.05 var(--head);background:#1d2022}
+/* slanted action buttons */
+.fn .act{display:flex;gap:6px;padding:0 6px}
+.fn .act button{flex:1 1 0;min-height:60px;transform:skewX(-9deg);padding:6px 10px;font:700 20px/1 var(--head);text-align:left}
+.fn .act button>*{display:block;transform:skewX(9deg)}
+.fn .act button.go{font:italic 800 25px/.95 var(--head)}.fn .act button.x2{flex:1.8 1 0;font-size:36px;text-align:center}
+.fn .act.two button{font:italic 800 25px/.95 var(--head);min-height:70px}.fn .act.one button{text-align:center;font-size:30px}
+.fn .act button:active{transform:skewX(-9deg) translateY(2px)}
+.fn .note{flex:2 1 0;align-self:center;font-size:14px;color:#e6dfd2;padding-left:6px}
+/* cards */
+.fn .cards{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}.fn .cards.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fn .pcard{position:relative;display:flex;flex-direction:column;padding:0;background:var(--card);color:var(--dark);border-radius:6px;overflow:hidden;text-align:left;box-shadow:0 4px 9px #0009}
+.fn .pcard img,.fn .plus{display:block;width:100%;height:clamp(56px,10.5vh,96px);object-fit:cover;flex:none}
+.fn .plus{display:grid;place-items:center;font:700 46px/1 var(--head);background:#26292b;color:#8d9396}
+.fn .pcard .tx{padding:5px 7px 7px;display:block}.fn .pcard b{display:block;font:italic 800 18px/.95 var(--head)}.fn .pcard small{margin-top:3px;font-size:13px;line-height:1.15;opacity:1;color:#4a3f33}.fn .pcard small i{font-style:normal;color:#a01c10}
+.fn .pcard em{position:absolute;right:0;top:0;padding:4px 7px 4px 13px;background:var(--r);color:#fff;font:italic 800 16px/1 var(--head);clip-path:polygon(8px 0,100% 0,100% 100%,0 100%)}
+.fn .pcard.sel{box-shadow:0 0 0 4px var(--y),0 4px 9px #0009}.fn .three .pcard .tx{text-align:center}
+.fn .pcard.none{background:#1d2022;color:#fff;box-shadow:inset 0 0 0 2px #4b5154}.fn .pcard.none small{color:#c9c3b8}
+.fn .shop{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -12px;padding:4px 12px;scroll-padding:12px;scrollbar-width:none}.fn .shop .pcard{flex:0 0 134px;scroll-snap-align:start}
+.fn .th0 em{background:#2c7a3d}.fn .th1 em{background:#8a6200}.fn .th2 em{background:#c14a0c}
+.fn .three,.fn .rivals{padding:4px}
+/* health, stats, paint, choices */
+.fn .hpl{display:flex;gap:10px;align-items:center;font-size:15px;padding:0 4px}.fn .hpl u{flex:1;height:12px;background:#000;transform:skewX(-20deg);box-shadow:0 0 0 2px #3d4043;text-decoration:none}.fn .hpl i{display:block;height:100%;background:var(--y)}
+.fn .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.fn .stats span{font-size:14px}.fn .stats u{display:flex;gap:3px;margin-top:3px}.fn .stats i{flex:1;height:9px;background:#3d4043;transform:skewX(-20deg)}.fn .stats i.on{background:var(--y)}
+.fn .paints{display:flex;gap:7px;padding:3px}.fn .paints button{flex:1;min-height:44px;border-radius:4px;padding:0}.fn .paints .sel{box-shadow:0 0 0 3px #0b0b0c,0 0 0 6px var(--y)}
+.fn .seg{display:flex;gap:4px}.fn .seg button{flex:1;padding:6px 4px;text-align:center}.fn .seg button:first-child{border-radius:5px 0 0 5px}.fn .seg button:last-child{border-radius:0 5px 5px 0}.fn .seg .sel{background:var(--y);color:var(--dark)}
+.fn .pick{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px;margin:0}.fn .pick div{display:grid;place-content:center;text-align:center;background:#1d2022;font:700 19px/1.05 var(--head)}.fn .pick small{font:600 13px/1.2 var(--body);opacity:.8}
+.fn .duo{display:grid;grid-template-columns:1fr 1fr;gap:7px}.fn .duo div{background:#1d2022;padding:7px 11px;font-size:14px}.fn .duo b{display:block;font:700 28px/1 var(--head);color:var(--y)}.fn .duo .safe b{color:#8dff9e}.fn .duo small{font-size:13px;color:#d6cfc2}
+.fn .upg{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center}.fn .upg img{width:92px;height:92px;object-fit:cover;border-radius:6px}
+.fn table{font-size:16px}.fn td{padding:3px 4px;border-bottom:1px solid #ffffff1f}.fn td:nth-child(n+2){text-align:right;font:700 20px/1.1 var(--head)}.fn #baseSheet td:nth-child(3){color:#8dff9e}
+/* posters */
+.fn .po{position:absolute;inset:0;background:#0b0b0c}.fn .po img{width:100%;height:100%;object-fit:cover;object-position:48% 0}
+.fn #s-menu .po{bottom:176px}.fn .po img[src*=versus]{height:auto;min-height:62%;aspect-ratio:7/6;width:100%;position:absolute;top:16%}.fn #s-pre .po{bottom:46vh}.fn #s-pre .po img{object-position:50% 12%}
+.fn .logo{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:max(9px,env(safe-area-inset-top)) 20px 8px;white-space:nowrap;font:italic 800 30px/1 var(--head);border-top:0}
+.fn .strip{display:flex;align-items:center;gap:14px;justify-self:start;max-width:100%;margin-left:calc(-1*max(12px,env(safe-area-inset-left)));padding:10px 34px 11px 16px;min-height:0;text-align:left;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%);background:url(ui/metal.webp) 0 0/300px,var(--y);background-blend-mode:soft-light;color:#1a1204}
+.fn .strip .h{font-size:42px}.fn .strip span+span{font-size:15px;line-height:1.2}
+.fn #s-pre .strip .h{font-size:34px}.fn .bar2{display:flex;gap:4px;justify-content:space-between}.fn .bar2 button{background:none;flex:1;padding:4px;text-align:center}
+/* results and score */
+.fn .rs{display:grid;gap:9px}.fn .rs .strip .h{font-size:38px}.fn .bad .strip{--y:#e02c1b;color:#fff}.fn .rs tr:first-child td:last-child{font-size:28px;color:var(--y)}
+.fn .score{text-align:center;padding:8px}.fn .score b{display:block;font:700 46px/1 var(--head)}.fn .score span{font-size:15px;color:#ffe9b0}
+.fn dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.fn dl div{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #ffffff1f;padding:2px}.fn dt{font-size:15px}.fn dd{margin:0;font:700 18px/1.2 var(--head)}
+.fn .friend{display:flex;justify-content:space-between;gap:10px;padding:7px 12px}
+/* panels over the screen */
+.fn #modal,.fn #how,.fn #tune{background:#000b;padding:0;align-items:center}
+.fn #modal .sheet,.fn #how .sheet,.fn #tune .sheet{max-width:520px;max-height:96vh!important;margin:10px;width:calc(100% - 20px);background:#17191a;border:4px solid #3d4043;padding:16px}
+.fn .team{width:100%;max-height:36vh;object-fit:cover;display:block}.fn .cr{font-size:17px;text-align:center}.fn .cr b{font:italic 800 27px/1 var(--head);color:var(--y)}.fn .cr span{display:block;margin-top:3px}
+.fn .how{list-style:none;margin:0;padding:0;display:grid;gap:9px}.fn .how b{display:block;font:italic 800 21px/1.05 var(--head);color:var(--y)}
+.fn #howSheet h2{display:none}.fn #howSheet .big{font:600 17px/1.4 var(--body);min-height:120px!important}.fn .step i.on{background:var(--y)}.fn .row .pri{font:italic 800 24px/1 var(--head)}
+/* fight display */
+.fn .vs{flex:1;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;max-width:620px;margin:0 auto;padding-top:max(6px,env(safe-area-inset-top))}
+.fn #s-hud .top{flex-direction:column;align-items:stretch;gap:4px}
+.fn .nm{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font:italic 800 18px/1 var(--head);text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap}.fn .nm span{overflow:hidden;text-overflow:ellipsis;padding-right:2px}.fn .nm b{font:700 20px/1 var(--head)}
+.fn .bar{height:16px;border:0;background:#000b;box-shadow:0 0 0 2px #3d4043;margin-top:5px;transform:skewX(-18deg);overflow:hidden;position:relative}.fn .bar i,.fn #s-dhud .bar u{position:absolute;inset:0 auto 0 0;width:100%;display:block;background:var(--y);transition:width .12s}
+.fn .ri .bar{transform:skewX(18deg)}.fn .ri .bar i,.fn #s-dhud .ri .bar u{left:auto;right:0;background:var(--r)}
+.fn #s-hud .tm,.fn #s-dhud .tm{padding:4px 10px 5px;align-self:start;min-width:58px;text-align:center}.fn .tm b{font:700 31px/1 var(--head)!important;color:var(--y)}
+.fn .sub{display:flex;justify-content:center;gap:20px;font-size:14px;text-shadow:0 1px 3px #000,0 0 6px #000}
+.fn #s-dhud .bar{height:16px;border:0;background:#000b}.fn .pips{font:700 15px/1 var(--head)!important;letter-spacing:4px;margin-top:6px!important;color:var(--y);text-shadow:0 1px 3px #000}.fn .ri .pips{text-align:right}
+.fn #eject{transform:translateX(-50%) skewX(-12deg);width:220px;height:52px;background:#17191ae0;box-shadow:0 0 0 2px #3d4043;font:700 19px/1 var(--head)}.fn #eject span{display:block;transform:skewX(12deg)}
+.fn #dAtk{border:5px solid #3d4043;background:#17191a;font:italic 800 20px/1 var(--head);box-shadow:0 4px 14px #000a}.fn #dAtk b{font:inherit}.fn #dAtk small{font:600 13px/1.1 var(--body)}.fn #dAtk u{background:var(--r);opacity:.85}.fn #dAtk.rdy{background:var(--y);color:var(--dark)}.fn #dAtk.rdy b{text-shadow:none}
+.fn #dDash{height:12px;border:0;box-shadow:0 0 0 2px #3d4043;transform:skewX(-18deg)}.fn #dDash u{background:#7ff5ff}.fn #dAimTxt{font:italic 800 18px/1 var(--head)}.fn #dHint{font:700 19px/1.35 var(--head)}
+.fn .cen{font:italic 800 48px/1 var(--head);text-shadow:0 3px 0 #000,0 0 18px #000;color:var(--y);padding:0 12px}.fn .cen.sm{font-size:28px;color:#fff}
+.fn #loading{font:italic 800 30px/1 var(--head);letter-spacing:0}.fn #fps{display:none}
+.fn.has-peek #s-base,.fn #s-menu,.fn #s-pre{overflow:hidden}
+@media (max-height:700px) and (max-aspect-ratio:1/1){.fn h1{font-size:29px}.fn .sheet{gap:7px}.fn .act button{min-height:52px}.fn .act button.x2{font-size:31px}.fn .stats{gap:8px}.fn #s-pre .po{bottom:50vh}}
+/* phone on its side: panel on the right, mech on the left */
+@media (min-aspect-ratio:1/1){
+ .fn .scr .sheet{left:auto;top:0;width:min(50vw,460px);max-height:none!important;background:linear-gradient(90deg,transparent,#0b0b0cf2 26px);padding:10px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 32px;align-content:safe end}
+ .fn .scr:not(#s-hud):not(#s-dhud) .top{right:min(50vw,460px);padding-right:0}
+ .fn .board{flex-basis:340px}.fn .board div{padding:2px 6px}
+ .fn .cards.four,.fn .cards.rivals{grid-template-columns:1fr 1fr}.fn .four .pcard,.fn .rivals .pcard{display:grid;grid-template-columns:38% 1fr}.fn .four .pcard img,.fn .four .plus,.fn .rivals .pcard img{height:100%;min-height:clamp(62px,21vh,100px)}
+ .fn .four em,.fn .rivals em{top:auto;bottom:0;right:auto;left:0;font-size:14px;padding:3px 11px 3px 6px;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+ .fn .shop{margin:0 -12px 0 0}.fn .pcard img,.fn .plus{height:clamp(54px,20vh,96px)}
+ .fn #s-menu .po,.fn #s-pre .po{bottom:0;right:min(44vw,410px)}.fn #s-menu .sheet,.fn #s-pre .sheet{background:#0b0b0c;clip-path:polygon(26px 0,100% 0,100% 100%,0 100%);padding-left:36px}.fn .sheet .strip{margin-left:0}
+ .fn .po img[src*=versus]{height:100%;top:0;aspect-ratio:auto}
+ .fn .logo{left:max(12px,env(safe-area-inset-left));transform:none;font-size:26px}.fn #s-pre .strip{display:none}
+ .fn #eject{left:auto;right:max(18px,env(safe-area-inset-right));transform:skewX(-12deg)}
+ .fn #s-end dl{grid-template-columns:1fr 1fr 1fr;gap:0 12px}.fn #s-end dt{font-size:13px}.fn #s-end dd{font-size:16px}.fn #s-end p{display:none}.fn .score{padding:4px}.fn .score b{font-size:36px}.fn .sheet{gap:7px}.fn .rs{gap:6px}.fn .rs td{padding:1px 4px}
+ .fn #s-dmenu .cards img{height:clamp(44px,14vh,90px)}.fn #s-dmenu .sheet .seg button{min-height:44px;padding:3px}.fn #s-dmenu .sheet .act button{min-height:50px}.fn #s-dmenu .sheet h2{font-size:13px}.fn #s-dmenu .hd h1{font-size:26px}.fn #s-dmenu .sheet{gap:5px}
+ .fn .act button{min-height:52px}.fn .act button.x2{font-size:32px}.fn .paints button{min-height:44px}
+}
+/* the main buttons stay on screen even when a very short phone has to scroll the rest */
+.fn .sheet>.act:last-child,.fn .rs>.act{position:sticky;bottom:0;z-index:2;background:#0b0b0c}
+.fn .nm span{text-transform:uppercase;font-size:clamp(13px,3.7vw,18px)}.fn #dHint{top:19%}
+@media (max-height:700px) and (max-aspect-ratio:1/1){.fn #s-end p{display:none}.fn .rs td,.fn dl div{padding:0 4px}.fn #s-res .sheet,.fn #s-end .sheet{max-height:66vh!important}.fn .score b{font-size:36px}.fn .score{padding:3px}.fn .rs .strip .h{font-size:31px}}
+@media (max-width:375px){.fn .pcard b{font-size:16px}.fn .pcard .tx{padding:5px 5px 6px}}
+.fn #s-dmenu .sheet{max-height:68vh!important}
+@media (min-aspect-ratio:1/1){.fn #s-dmenu .cards img{height:clamp(40px,11vh,90px)}.fn #s-dmenu .seg+h2{display:none}.fn #s-dmenu .paints button{min-height:38px}}
+/* linking two phones: the kit's own screen (multiplayer-link/web/pair.js). Colours and type only: the code stays plain black on white at its full size */
+.fn #mlPair{background:#0f1011;font:600 18px/1.35 var(--body)}.fn #mlPair h2{font:italic 800 32px/1 var(--head);color:var(--y);margin:4px 0}.fn #mlPair button,.fn #mlPair #mlNext{border-radius:4px;background:url(ui/metal.webp) 0 0/300px,var(--r);background-blend-mode:soft-light;font:italic 800 24px/1 var(--head)}.fn #mlPair #mlCancel,.fn #mlPair #mlUse{background:var(--steel);font:600 17px/1.2 var(--body)}
+.fn #dNet{background:#0f1011f2!important;border:4px solid #3d4043;border-width:4px 0;font:600 18px/1.4 var(--body)!important;text-shadow:none!important}
+
+/* ---------- the front screen: two posters, SOLO and DUEL (goes after src/ui/ui.css) ---------- */
+.front [hidden]{display:none!important}
+body.front{margin:0;position:fixed;inset:0;overflow:hidden;background:#0b0b0c;color:#f3eee8;-webkit-user-select:none;user-select:none}
+.front .p1,.front .p2{position:absolute;left:0;right:0;height:calc(50% + 6px);overflow:hidden}
+.front .p1{top:0;clip-path:polygon(0 0,100% 0,100% calc(100% - 46px),0 100%)}
+.front .p2{bottom:0;clip-path:polygon(0 46px,100% 0,100% 100%,0 100%)}
+.front .p1 img,.front .p2 img{display:block;width:100%;object-fit:cover}
+.front .p1 img{height:calc(100% - 40px);object-position:25% 20%}.front .p2 img{height:calc(100% - 92px);object-position:50% 10%}
+.front .p1::after,.front .p2::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,#0b0b0c 88%)}
+.front .strip{position:absolute;left:0;margin:0;padding-left:max(16px,env(safe-area-inset-left));z-index:2}
+.fn.front .strip .h{font-size:48px}.fn.front .strip span+span{font-size:16px}
+.front .s1{bottom:calc(50% + 22px)}.fn.front .s2{bottom:calc(58px + env(safe-area-inset-bottom));--y:#e02c1b;color:#fff}
+.front .duel{position:absolute;left:4px;right:4px;bottom:calc(58px + env(safe-area-inset-bottom));z-index:3}
+.front .bar2{position:absolute;left:0;right:0;bottom:0;z-index:2;background:#0f1011;padding:2px 10px max(4px,env(safe-area-inset-bottom))}
+.front .bar2 #install{flex:1;display:flex}
+.front.duelon .s2{bottom:calc(136px + env(safe-area-inset-bottom))}
+.front .ov{position:fixed;inset:0;z-index:9;background:#000b;display:grid;place-items:center}
+.front .ov .sheet{position:relative;max-width:520px;max-height:96vh!important;width:calc(100% - 20px);background:#17191a;border:4px solid #3d4043;padding:16px;user-select:text}
+.front .seg .on{background:var(--y);color:var(--dark)}
+@media (max-height:640px) and (max-aspect-ratio:1/1){.fn.front .strip .h{font-size:38px}.front.duelon .s2{display:none}}
+@media (min-aspect-ratio:1/1){
+ .front .p1,.front .p2{height:auto;top:0;bottom:0}
+ .front .p1{right:auto;width:53%;clip-path:polygon(0 0,100% 0,calc(100% - 6vw) 100%,0 100%)}.front .p2{left:auto;width:53%;clip-path:polygon(6vw 0,100% 0,100% 100%,0 100%)}
+ .front .p1 img,.front .p2 img{height:calc(100% - 50px)}
+ .front .s1{bottom:calc(58px + env(safe-area-inset-bottom))}.front .s2{left:calc(47% + 3vw)}
+ .front .duel{left:48%}
+ .fn.front .logo{left:50%;transform:translateX(-50%)}
+}
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#120d09">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="./icon-180.png">
-</head><body><main>
-<h1>Scrap Capital</h1>
-<button data-go="solo">SOLO<br><span id="run"></span></button>
-<button data-go="practise">DUEL: PRACTISE AGAINST THE COMPUTER</button>
-<button data-go="friend">DUEL: PLAY A FRIEND ON THE SAME WI-FI</button>
-<button data-go="code">I HAVE A CODE</button>
-<div class="row"><button data-look="low">LOW</button><button data-look="mid">MID</button><button data-look="ultra">ULTRA</button></div>
-<button data-snd></button>
-<div id="install"></div>
-</main><script src="shell.js"></script>
-</body></html>
+</head>
+<body class="fn front">
+<div class="p1"><img src="ui/solo.webp" alt=""></div>
+<div class="p2"><img src="ui/versus.webp" alt=""></div>
+<h1 class="led logo" data-name></h1>
+<button class="strip s1" data-go="solo"><span class="h">SOLO</span><span id="run">10 fights,<br>then the boss</span></button>
+<button class="strip s2" data-open="duel"><span class="h">DUEL</span><span>One against one<br>Best of 3</span></button>
+<div class="act two duel" id="duel" hidden><button data-go="friend" class="go"><span>PLAY A FRIEND</span><small>Same Wi-Fi</small></button><button data-go="practise" class="lt"><span>PRACTISE</span><small>Against the computer</small></button></div>
+<div class="bar2"><button data-open="settings">Settings</button><button data-open="howto">How to play</button><button data-open="credits">Credits</button><span id="install" hidden></span></div>
+
+<div class="ov" id="settings" hidden><div class="sheet" role="dialog" aria-label="Settings"><h1>SETTINGS</h1>
+ <h2>Graphics</h2><p>Ultra looks best. Pick Low or Mid if fights are jerky.</p><div class="seg" role="group" aria-label="Graphics"><button data-look="low">Low</button><button data-look="mid">Mid</button><button data-look="ultra">Ultra</button></div>
+ <h2>Sound</h2><div class="seg"><button data-snd>Sound: on</button></div>
+ <h2>Your run</h2><div class="seg"><button data-go="code">I have a code</button></div>
+ <button class="wide" data-close>Close</button></div></div>
+<div class="ov" id="howto" hidden><div class="sheet" role="dialog" aria-label="How to play"><h1>HOW TO PLAY</h1>
+ <ul class="how"><li><b>Solo</b>Drag to slide, dodge the red shapes and keep the crosshair on your rival. Your guns fire on their own. Win cash, buy parts and bank what you want to keep. After ten fights you meet the boss.</li><li><b>Duel</b>One against one, best of three rounds. Left thumb moves, right thumb aims, and the big button attacks. Both mechs are equal and your solo money is never at stake.</li></ul>
+ <button class="wide" data-close>Close</button></div></div>
+<div class="ov" id="credits" hidden><div class="sheet" role="dialog" aria-label="Credits"><h1>CREDITS</h1>
+ <img class="team" src="ui/team.webp" alt="Strider, Bruiser and Juggernaut in the Junkyard"><p class="cr">A game by <b>noxidgames</b></p><p class="cr"><b>Louis</b> and <b>Oscar</b><span>Gameplay, usability, testing and ideas throughout</span></p>
+ <button class="wide" data-close>Close</button></div></div>
+<script>
+{
+/* ---------- the game's name: the one place the screens read it from ---------- */
+const GAME_NAME='SCRAP CAPITAL';
+
+/* ---------- the front screen's own panels: opening and closing only (src/shell/shell.js does the rest) ---------- */
+document.querySelectorAll('[data-name]').forEach(e=>{e.textContent=GAME_NAME});document.title=GAME_NAME.toLowerCase().replace(/\b./g,c=>c.toUpperCase());
+{const $$=i=>document.getElementById(i),duel=on=>{$$('duel').hidden=!on;document.body.classList.toggle('duelon',on)};let from=null;
+ const shut=()=>{document.querySelectorAll('.ov').forEach(o=>{o.hidden=true});if(from)from.focus();from=null};
+ document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');
+  if(o){if(o.dataset.open==='duel')return duel($$('duel').hidden);from=o;$$(o.dataset.open).hidden=false;$$(o.dataset.open).querySelector('button').focus();return}
+  if(e.target.closest('[data-close]')||e.target.classList.contains('ov'))shut()});
+ addEventListener('keydown',e=>{if(e.key==='Escape'){shut();duel(false)}})}
+
+// The front screen's logic (the markup is index.html, the look is shell.css). Plain page, no engine: it only sends you to solo/ or duel/.
+// Contract with the markup: [data-go=solo|practise|friend|code], [data-look=low|mid|ultra], [data-snd], #run, #install.
+// Also: registers the service worker (the page works with no internet and updates itself), and downloads one graphics set for offline play.
+(() => {
+  const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+  const get = k => { try { return localStorage.getItem(k) } catch (e) { return null } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch (e) { } };
+  const LOOKS = ['low', 'mid', 'ultra'];
+  // the same guess as src/looks/loader.js (keep the two in step): which look a phone starts in until the player chooses one
+  const guess = () => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2'), mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency || 4;
+      if (!gl) return 'low'; const big = gl.getParameter(gl.MAX_TEXTURE_SIZE); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+      if (big < 4096 || mem <= 2) return 'low';
+      return mem < 4 || (mem && cores < 6) ? 'mid' : 'ultra';
+    } catch (e) { return 'low' }
+  };
+  const look = () => LOOKS.includes(get('sc_look')) ? get('sc_look') : (LOOKS.includes(get('sc_look_auto')) ? get('sc_look_auto') : guess());
+
+  // ---- buttons ----
+  const GO = { solo: 'solo/', practise: 'duel/#practise', friend: 'duel/#friend', code: 'solo/#code' };
+  all('[data-go]').forEach(b => b.addEventListener('click', () => { const u = GO[b.dataset.go]; if (u) location.href = u }));
+  const paintLooks = () => { const c = look(); all('[data-look]').forEach(b => b.classList.toggle('on', b.dataset.look === c)) };
+  all('[data-look]').forEach(b => b.addEventListener('click', () => { put('sc_look', b.dataset.look); put('sc_look_auto', null); paintLooks(); tellWorker({ type: 'look', look: b.dataset.look }); if (get('sc_off')) download() }));
+  const paintSnd = () => all('[data-snd]').forEach(b => { b.textContent = get('sc_snd') === '0' ? 'SOUND: OFF' : 'SOUND: ON' });
+  all('[data-snd]').forEach(b => b.addEventListener('click', () => { put('sc_snd', get('sc_snd') === '0' ? '1' : '0'); paintSnd() }));
+  paintLooks(); paintSnd();
+  // a run in progress
+  try {
+    const run = $('#run'), s = JSON.parse(get('sc_save') || 'null');
+    if (run) run.innerHTML = s && s.v === 2 && !s.done ? 'Day ' + (s.day > 10 ? 'FINAL BOSS' : s.day + ' of 10') + '<br>Carry on' : 'New run';
+  } catch (e) { }
+
+  // ---- offline and updates ----
+  const sw = navigator.serviceWorker;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const slot = $('#install');
+  let stat = null, btn = null, deferred = null;
+  // the offline download lives in the settings sheet (or in the #install slot if the page has no settings sheet); the slot itself is for ADD TO HOME SCREEN
+  const ui = () => {
+    if (stat) return;
+    const sheet = $('#settings .sheet'), host = sheet ? document.createElement('div') : slot;
+    if (!host) return;
+    host.innerHTML = '<h2>Play with no internet</h2><p id="offStat"></p><button id="instBtn" class="wide" style="display:none"></button>';
+    if (sheet) sheet.insertBefore(host, sheet.querySelector('[data-close]')); else host.hidden = false;
+    stat = host.querySelector('#offStat'); btn = host.querySelector('#instBtn'); btn.addEventListener('click', onBtn);
+  };
+  const mb = n => (n / 1048576).toFixed(0);
+  let size = 0, busy = false;
+  const text = t => { ui(); if (stat) stat.textContent = t };
+  const state = () => {
+    ui(); if (!stat) return;
+    const l = get('sc_off');
+    if (busy) return;
+    if (l === look()) { text('Ready. This graphics setting works with no internet.'); btn.style.display = 'none'; return }
+    if (!sw) { stat.parentNode.hidden = true; return }
+    btn.style.display = ''; btn.dataset.m = 'dl'; btn.textContent = 'Download for play with no internet' + (size ? ' (' + mb(size) + ' MB)' : '');
+    text(l ? 'Your graphics setting changed, so the game needs its new pictures to play with no internet.' : 'Play anywhere, even with no internet.');
+  };
+  const installable = () => {
+    if (standalone || !slot || !$('#settings .sheet')) return;
+    slot.innerHTML = ''; slot.hidden = false;
+    if (deferred) { const b = document.createElement('button'); b.textContent = 'Add to home screen'; b.addEventListener('click', async () => { deferred.prompt(); await deferred.userChoice.catch(() => { }); deferred = null; slot.hidden = true }); slot.append(b) }
+    else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) { const d = document.createElement('small'); d.textContent = 'Install: Share, then Add to Home Screen'; slot.append(d) }
+    else slot.hidden = true;
+  };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; installable() });
+  const tellWorker = m => { const c = sw && (sw.controller || null); if (c) c.postMessage(m); else if (sw) sw.ready.then(r => r.active && r.active.postMessage(m)) };
+  const download = () => { busy = true; text('Downloading… 0%'); if (btn) btn.style.display = 'none'; tellWorker({ type: 'offline', look: look() }) };
+  const onBtn = () => { put('sc_off', ''); download() };
+  if (sw) {
+    sw.addEventListener('message', e => {
+      const m = e.data || {};
+      if (m.type === 'progress') { busy = true; text('Downloading… ' + Math.round(100 * m.done / m.total) + '%  (' + mb(m.bytes) + ' MB)') }
+      if (m.type === 'ready') { busy = false; put('sc_off', m.look); state() }
+      if (m.type === 'failed') { busy = false; text('The download stopped. Check your connection and try again.'); state() }
+      if (m.type === 'size') { size = m.bytes; if (!busy) state() }
+    });
+    // when a new version of the game has been fetched, switch to it now: this screen holds nothing that would be lost
+    let reloading = false;
+    sw.addEventListener('controllerchange', () => { if (reloading || !hadController) return; reloading = true; location.reload() });
+    const hadController = !!sw.controller;
+    sw.register('sw.js').then(reg => {
+      const waiting = w => { if (w && sw.controller) w.postMessage({ type: 'skip' }) };
+      waiting(reg.waiting);
+      reg.addEventListener('updatefound', () => { const n = reg.installing; if (n) n.addEventListener('statechange', () => { if (n.state === 'installed') waiting(reg.waiting || n) }) });
+      reg.update().catch(() => { });
+      sw.ready.then(() => { tellWorker({ type: 'look', look: look() }); tellWorker({ type: 'size', look: look() }); if (standalone && !get('sc_off') && get('sc_off_asked') !== '1') { put('sc_off_asked', '1'); download() } });
+    }).catch(() => { });
+  }
+  state(); installable();
+})();
+}
+</script>
+</body>
+</html>
