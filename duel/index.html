@@ -1753,7 +1753,9 @@ class Sp{constructor(k,c){this.x=0;this.v=0;this.k=k;this.c=c}hit(v){this.v+=v}
  to(g,dt){const n=dt>.02?3:dt>.01?2:1,h=dt/n;for(let i=0;i<n;i++){this.v+=((g-this.x)*this.k-this.v*this.c)*h;this.x+=this.v*h}return this.x}}
 const _a=new T.Vector3(),_b=new T.Vector3(),_c=new T.Vector3(),_e=new T.Vector3(),_f=new T.Vector3(),_m1=new T.Matrix4(),_m2=new T.Matrix4(),_q1=new T.Quaternion(),_q2=new T.Quaternion(),_q3=new T.Quaternion(),_eu=new T.Euler();
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,ease=u=>u*u*(3-2*u);
-function limbQ(out,dir,pole){_e.copy(dir).normalize();_f.crossVectors(pole,_e).normalize();_c.crossVectors(_e,_f);_m1.makeBasis(_f,_e,_c);return out.setFromRotationMatrix(_m1)}
+// Must be a right-handed frame: a mirrored one gives a half-length quaternion, and the legs then miss the feet they are meant to reach.
+// `side` is the knee's hinge line, shared by thigh and shin, so nothing flips over when the knee comes up past level.
+function limbQ(out,dir,side){_e.copy(dir).normalize();_f.copy(side);_c.crossVectors(_f,_e);_m1.makeBasis(_f,_e,_c);return out.setFromRotationMatrix(_m1)}
 /* Loose and powered parts, listed per mech in 19-mechs.js. Each returns a function run every frame. */
 const MV={
  // hangs and swings from the body's movement: ears, antennae, tails, cables, fins
@@ -1776,12 +1778,12 @@ class Rig{
   if(cfg.rim)this.mat.userData.u.uRim.value.setRGB(...cfg.rim);this.root.scale.setScalar(o.scale);
   // leg lengths, knee direction and rest frames for the knee solver; works for two, four or six legs and for knees that bend backwards
   this.legs=Object.keys(this.n).filter(k=>/^thigh/.test(k)).map(k=>{const S=k.slice(5),th=this.n[k],sh=this.n['shin'+S],ft=this.n['foot'+S],hp=this.n.hips.position,d1=sh.position.clone(),d2=ft.position.clone();
-   const R0=d1.clone().add(d2),pole=d1.clone().addScaledVector(R0,-d1.dot(R0)/R0.lengthSq());if(pole.length()<.05)pole.set(0,0,1);pole.normalize();
+   const R0=d1.clone().add(d2),pole=d1.clone().addScaledVector(R0,-d1.dot(R0)/R0.lengthSq());if(pole.length()<.05)pole.set(0,0,1);pole.normalize();const side=R0.clone().cross(pole).normalize();
    const hx=hp.x+th.position.x+R0.x,hz=hp.z+th.position.z+R0.z,s=hx<0?-1:1;
-   return{S,s,th,sh,ft,pole,ox:hx,oz:S.length>1?hz:s*o.stagger,ank:hp.y+th.position.y+R0.y,grp:S.length>1?(/^(FR|BL|ML)$/.test(S)?0:1):s<0?0:1,L1:d1.length(),L2:d2.length(),r1:limbQ(new T.Quaternion(),d1,pole).invert(),r2:limbQ(new T.Quaternion(),d2,pole).invert(),
-    jx:0,jz:0,yw:0,yf:0,w:new T.Vector3(),from:new T.Vector3(),u:1,dur:.3,swing:false,lift:0,tilt:0,skid:0}});
+   return{S,s,th,sh,ft,pole,ox:hx,oz:S.length>1?hz:s*o.stagger,ank:hp.y+th.position.y+R0.y,grp:S.length>1?(/^(FR|BL|ML)$/.test(S)?0:1):s<0?0:1,L1:d1.length(),L2:d2.length(),r1:limbQ(new T.Quaternion(),d1,side).invert(),r2:limbQ(new T.Quaternion(),d2,side).invert(),
+    jx:0,jz:0,yw:0,yf:0,w:new T.Vector3(),from:new T.Vector3(),tx:0,tz:0,e:0,age:1,held:0,u:1,dur:.4,swing:false,leap:false,want:0,lift:0,tilt:0,skid:0}});
   this.stance=this.legs.length?Math.abs(this.legs[0].ox):0;
-  this.vx=this.vz=0;this.run=0;this.fid=0;this.fidT=2;this.sp={lean:new Sp(90,11),hipY:new Sp(150,17),shX:new Sp(46,8.5),shZ:new Sp(46,8.5),rise:new Sp(190,17),swing:new Sp(75,8),pitch:new Sp(120,12),yaw:new Sp(80,12),drop:new Sp(140,13),head:new Sp(60,11),sway:new Sp(60,10),hp:new Sp(160,14),armL:new Sp(170,15),armR:new Sp(170,15),kickL:new Sp(260,20),kickR:new Sp(260,20)};
+  this.vx=this.vz=this.gx=this.lx=this.brake=this.still=this.gap=this.sink=0;this.run=0;this.fid=0;this.fidT=2;this.sp={lean:new Sp(90,11),hipY:new Sp(70,15),shX:new Sp(46,8.5),shZ:new Sp(46,8.5),rise:new Sp(190,17),swing:new Sp(75,8),pitch:new Sp(120,12),yaw:new Sp(80,12),drop:new Sp(140,13),head:new Sp(60,11),sway:new Sp(60,10),hp:new Sp(160,14),armL:new Sp(170,15),armR:new Sp(170,15),kickL:new Sp(260,20),kickR:new Sp(260,20)};
   this.cue=[0,0];this.ax=this.az=0;this.y=0;this.mv=(cfg.mv||[]).filter(m=>this.n[m[1]]).map(m=>MV[m[0]](this,this.n[m[1]],...m.slice(2)));
   this.broken={};this.dead=0;this.first=true;this.age=0}
  dispose(){S.remove(this.root);this.geos.forEach(g=>g.dispose());dropMat(this.mat);if(this.mir)this.mir.drop()}
@@ -1791,34 +1793,50 @@ class Rig{
  hit(p){const d=(Math.random()<.5?-1:1);this.sp.pitch.hit(-1.5*p);this.sp.yaw.hit(d*1.6*p);this.sp.lean.hit(d*.9*p);this.sp.head.hit(-d*2.5*p);this.sp.drop.hit(-3*p)}
  // Shove the body: springs carry it off its feet, and the feet have to step after it. x and z are in world directions.
  shove(x,z){this.sp.shX.hit(x);this.sp.shZ.hit(z)}
- // Standing still, a machine this heavy keeps shifting its weight and re-setting its feet.
- fidget(dt){if((this.fidT-=dt)>0||this.dead||reduce)return;this.fidT=1.3+Math.random()*1.9;if(this.run>.12||!(this.live||this.idle))return;const l=this.legs[this.fid++%this.legs.length];if(!l||this.legs.length>2)return;
-  l.jx=l.s*(Math.random()*.75-.1);l.jz=(Math.random()-.5)*1.1;l.want=1;this.sp.sway.hit(-l.s*1.5)}
- // Feet stay planted on the ground and step to catch up. A slow slide is a walk; a fast one turns the hips and runs, with both feet off the floor for a moment.
+ // Standing still, a machine this heavy now and then shifts its weight and re-sets a foot.
+ fidget(dt){if((this.fidT-=dt)>0||this.dead||reduce)return;this.fidT=2.6+Math.random()*3;if(this.run>.12||!(this.live||this.idle))return;const l=this.legs[this.fid++%this.legs.length];if(!l||this.legs.length>2)return;
+  l.jx=l.s*(Math.random()*.75-.1);l.jz=(Math.random()-.5)*1.1;l.want=1;this.sp.sway.hit(-l.s*1.2)}
+ // Feet stay where they are planted until the body has really left them behind, then take one long stride to where the body is going to be.
+ // Too fast to walk (a dodge): both feet push off, trail the body through the air and come down one after the other. So the number of steps
+ // follows the distance covered and never the speed of the thumb. The slide itself is the game's: nothing here changes it.
  feet(dt,x,z,yaw,hy){
-  const c=Math.cos(yaw),s=Math.sin(yaw),ch=Math.cos(hy),sh=Math.sin(hy),sp=Math.hypot(this.vx,this.vz),o=this.o,K=o.scale,two=this.legs.length===2,fast=two?clamp((sp-7)/20,0,1):0;let busy=false,worst=null,we=0,airs=0;
+  const c=Math.cos(yaw),s=Math.sin(yaw),ch=Math.cos(hy),sh=Math.sin(hy),sp=Math.hypot(this.vx,this.vz),o=this.o,K=o.scale,two=this.legs.length===2,fast=clamp((sp/K-4)/12,0,1),R_=o.reach*(two?1.45:2.2)*K,walk=(.47-.1*fast)*o.pace*Math.sqrt(K);
+  // how far the body will still travel in d seconds, given how hard it is braking now
+  const go=(v,d)=>v*(this.brake>.3?(1-Math.exp(-this.brake*d))/this.brake:d);
+  this.still=sp<1.5?this.still+dt:0;this.gap+=dt;let airs=0,early=1,worst=null,we=0;
   for(const l of this.legs){
    if(sp>6){l.jx*=1-Math.min(1,dt*9);l.jz*=1-Math.min(1,dt*9)}
-   const ax=(l.ox*(1-fast*.35)+l.jx)*K,az=(l.oz+l.jz)*K,lx=ax*ch+az*sh,lz=az*ch-ax*sh;const hx=x+lx*c+lz*s,hz=z-lx*s+lz*c;l.hx=hx;l.hz=hz;
-   if(this.first){l.w.set(hx,this.y,hz);l.swing=false;l.u=1;l.yw=hy}
-   const look=.07+fast*.05;l.e=Math.hypot(hx+this.vx*look-l.w.x,hz+this.vz*look-l.w.z)/K+(l.want?1:0);l.skid=0;l.roll=0;
-   if(l.swing){l.u+=dt/l.dur;const u=Math.min(1,l.u),k=ease(u),ld=l.dur*(1-u)+.05+fast*.045;
-    l.w.x=l.from.x+(hx+clamp(this.vx*ld,-3.4,3.4)-l.from.x)*k;l.w.z=l.from.z+(hz+clamp(this.vz*ld,-3.4,3.4)-l.from.z)*k;l.w.y=Math.sin(Math.PI*Math.pow(u,.85))*l.lift*K;l.tilt=(u<.45?Math.sin(u/.45*Math.PI)*(.6+fast*.5):-Math.sin((u-.45)/.55*Math.PI)*(.22+fast*.2));l.yw=l.yf+(hy-l.yf)*k;
-    if(l.u>=1){l.swing=false;l.w.y=0;l.tilt=0;this.sp.drop.hit(-(1.9+fast*2.2)*(.5+l.lift*.8)*(two?1:.4));this.sp.lean.hit(l.s*.5*(two?1:.3));this.land(l,sp)}else{airs++;if(u<.62-fast*.22)busy=true}}
-   else{const R_=o.reach*(1+fast*.55)*K,d=Math.hypot(hx-l.w.x,hz-l.w.z);if(d>R_){const k=(d-R_)/d;l.w.x+=(hx-l.w.x)*k;l.w.z+=(hz-l.w.z)*k;l.skid=1}
-    if(l.e>we){we=l.e;worst=l}}}
-  if(!(fast>.15?busy:airs)&&worst&&!this.dead&&we>.5+Math.min(.5,sp*.03))for(const l of this.legs)if(l===worst||(!two&&l.grp===worst.grp&&l.e>.2)){l.swing=true;l.u=0;l.from.copy(l.w);l.yf=l.yw;l.dur=clamp(.33-sp*.0095,.15,.33)*(1+(o.pace-1)*(1-fast*.6));l.lift=(l.want&&sp<2?.8:clamp(1.05+l.e*.5,1.15,2)+fast*.9)*(two?1:.7);l.want=0;this.sp.rise.hit(1.2+fast*5)}
+   const ax=(l.ox*(1-this.run*.2)+l.jx)*K,az=(l.oz+l.jz)*K,lx=ax*ch+az*sh,lz=az*ch-ax*sh,hx=x+lx*c+lz*s,hz=z-lx*s+lz*c;l.hx=hx;l.hz=hz;l.skid=0;
+   if(this.first){l.w.set(hx,this.y,hz);l.swing=l.leap=false;l.u=1;l.yw=hy;l.want=0}
+   if(l.swing){
+    if(l.leap&&l.u>.55&&sp>22*K&&l.held<.22)l.held+=dt;else l.u+=dt/l.dur;   // stay up until the dodge has nearly run out
+    const u=Math.min(1,l.u),k=ease(u),d=l.dur*(1-u)+walk*.62,cl=o.reach*4*K,tx=hx+clamp(go(this.vx,d),-cl,cl),tz=hz+clamp(go(this.vz,d),-cl,cl),f=Math.min(1,dt*14);
+    l.tx+=(tx-l.tx)*f;l.tz+=(tz-l.tz)*f;l.w.x=l.from.x+(l.tx-l.from.x)*k;l.w.z=l.from.z+(l.tz-l.from.z)*k;
+    if(two){const m=this.legs[l===this.legs[0]?1:0],ux=ch*c-sh*s,uz=-ch*s-sh*c,gap=Math.abs(l.ox)*1.15*K-l.s*((l.w.x-m.w.x)*ux+(l.w.z-m.w.z)*uz);if(gap>0){const q=l.s*gap*ease(Math.min(1,u*2.5));l.w.x+=ux*q;l.w.z+=uz*q}}   // legs never tangle: side-on it shuffles, hips turned it strides past
+    const ex=l.w.x-hx,ez=l.w.z-hz,e=Math.hypot(ex,ez);if(e>R_){l.w.x=hx+ex*R_/e;l.w.z=hz+ez*R_/e}
+    l.w.y=(u<.45?ease(u/.45):Math.cos((u-.45)/.55*Math.PI/2))*l.lift*K;l.tilt=(u<.45?Math.sin(u/.45*Math.PI)*(.45+fast*.3):-Math.sin((u-.45)/.55*Math.PI)*(.2+fast*.12));l.yw=l.yf+(hy-l.yf)*k;
+    if(l.u>=1){l.swing=false;l.w.y=0;l.tilt=0;l.age=0;this.gap=0;this.sp.drop.hit(-(1.8+(l.leap?2.4:fast*1.2))*(two?1:.4));this.sp.lean.hit(l.s*.4*(two?1:.3));this.land(l,l.leap?20:sp);l.leap=false}else{airs++;early=Math.min(early,l.u)}}
+   else{l.age+=dt;const dx=hx-l.w.x,dz=hz-l.w.z,d=Math.hypot(dx,dz);l.e=d/K;
+    if(d>R_){if(sp>(two?5:14)*K&&!this.dead){this.lift(l,hy,walk*(dx*this.vx+dz*this.vz>0&&l.s*this.vx*c<0?1.3:1),.95,1);airs++;continue}const k=(d-R_)/d;l.w.x+=dx*k;l.w.z+=dz*k;l.skid=1}
+    // the leading foot goes first
+    if(l.age>.12&&(l.want||l.e>(this.still>.35?.5:o.reach*.62))){const e=l.e+(l.want?1:0)+(two&&l.s*(this.vx*c-this.vz*s)>0?.3:0);if(e>we){we=e;worst=l}}}}
+  // normally one foot at a time; at a jog the next one goes just before it would start to drag
+  const jog=two&&worst&&worst.e*K>R_*.78&&early>.35;
+  if(worst&&!this.dead&&(jog||!airs&&this.gap>.09*(1-fast)*o.pace))for(const l of this.legs)if(l===worst||(!two&&l.grp===worst.grp&&l.e>.2))this.lift(l,hy,walk,(l.want&&sp<2?.75:1.05+fast*.5)*(two?1:.7),0);
   this.first=false}
+ lift(l,hy,dur,h,leap){l.swing=true;l.leap=!!leap;l.u=0;l.held=0;l.from.copy(l.w);l.tx=l.hx;l.tz=l.hz;l.yf=l.yw;l.dur=dur;l.lift=h;l.want=0;this.sp.rise.hit(leap?3:1.2)}
  land(l,sp){if(!this.root.visible||!this.live)return;footDown(this,l);FX.dust(l.w.x,.25,l.w.z,3,.8*this.o.scale);shake=Math.max(shake,this.o.stomp*(.6+Math.min(1,sp*.05)))}
  pose(dt,t,x,z,yaw,a){
   this.age+=dt;const S=this.sp,n=this.n,o=this.o;if(this.first){this.px=x;this.pz=z}
   const ivx=(x-this.px)/Math.max(dt,.001),ivz=(z-this.pz)/Math.max(dt,.001);this.px=x;this.pz=z;const k=Math.min(1,dt*14);const pvx=this.vx,pvz=this.vz;this.vx+=(clamp(ivx,-60,60)-this.vx)*k;this.vz+=(clamp(ivz,-60,60)-this.vz)*k;
+  const v2=this.vx*this.vx+this.vz*this.vz;if(dt>0)this.brake+=((v2>4?clamp(-(this.vx*(this.vx-pvx)+this.vz*(this.vz-pvz))/dt/v2,0,8):0)-this.brake)*Math.min(1,dt*18);
   this.root.position.set(x,this.y,z);this.root.rotation.y=yaw;this.root.updateMatrixWorld();
-  const cy=Math.cos(yaw),sy=Math.sin(yaw),rvx=this.vx*cy-this.vz*sy,rvz=this.vx*sy+this.vz*cy,spd=Math.abs(rvx),isTwo=this.legs.length===2;
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),rvx=this.vx*cy-this.vz*sy,rvz=this.vx*sy+this.vz*cy,isTwo=this.legs.length===2;
   // the hips turn to face the way it is going while the chest stays on target
-  this.run+=((isTwo&&!this.dead?clamp((spd-2.5)/15,0,1):0)-this.run)*Math.min(1,dt*16);const hy=S.hipY.to(Math.sign(rvx)*o.turn*this.run,dt),shx=clamp(S.shX.to(0,dt),-2.4,2.4),shz=clamp(S.shZ.to(0,dt),-2.4,2.4);this.fidget(dt);
+  this.gx+=(rvx-this.gx)*Math.min(1,dt*5);this.lx+=(rvx-this.lx)*Math.min(1,dt*9);const gs=Math.abs(this.gx);   // slow averages, so a twitchy thumb doesn't twitch the whole machine
+  this.run+=((isTwo&&!this.dead?clamp((gs-2)/12,0,1):0)-this.run)*Math.min(1,dt*9);const hy=S.hipY.to(clamp(this.gx/9,-1,1)*o.turn*this.run,dt),shx=clamp(S.shX.to(0,dt),-2.4,2.4),shz=clamp(S.shZ.to(0,dt),-2.4,2.4);this.fidget(dt);
   this.feet(dt,x+shx*o.scale,z+shz*o.scale,yaw,hy);const bx=shx*cy-shz*sy,bz=shx*sy+shz*cy;
-  const lvx=(this.vx*cy-this.vz*sy)*o.lean,lvz=(this.vx*sy+this.vz*cy)*o.lean,q=reduce?0:1;
+  const lvx=this.lx*o.lean,lvz=(this.vx*sy+this.vz*cy)*o.lean,q=reduce?0:1;
   this.ax=clamp(((this.vx-pvx)*cy-(this.vz-pvz)*sy),-9,9);this.az=clamp(((this.vx-pvx)*sy+(this.vz-pvz)*cy),-9,9);const two=this.legs.length===2,hov=!this.legs.length;
   // whole-body weight: lean into the slide, sink when the feet spread, shift onto the planted foot
   const swingL=!two?0:this.legs[1].swing?-1:this.legs[0].swing?1:0,sway=S.sway.to(swingL*(.42-.12*this.run),dt);
@@ -1828,17 +1846,18 @@ class Rig{
   const H=n.hips;H.position.set(this.rest.hips.p.x+sway+lean*-1.2+bx,this.rest.hips.p.y+drop,this.rest.hips.p.z+(a.fwd||0)+bz);
   // hips roll towards the lifted leg; everything above is set from the ground up so the turn below never swings the guns off target
   H.quaternion.setFromEuler(_eu.set(pitch*.3,0,lean*.45+(two?swingL*.1:0))).multiply(_q1.setFromAxisAngle(_b.set(0,1,0),tw*.35+hy));
-  // stay within reach of both feet
-  for(const l of this.legs){const f=_a.copy(l.w);f.y+=this.y;this.root.worldToLocal(f);_b.copy(l.th.position).applyQuaternion(H.quaternion);const hx=H.position.x+_b.x,d=Math.hypot(f.x-hx,f.z-H.position.z-_b.z),mx=Math.sqrt(Math.max(4,(l.L1+l.L2)**2*.985-d*d));const top=f.y+l.ank+mx-_b.y;if(H.position.y>top)H.position.y=top}
+  // sink to stay within reach of the feet on the ground, quickly but never in one jump
+  let over=0;for(const l of this.legs){if(l.swing)continue;const f=_a.copy(l.w);f.y+=this.y;this.root.worldToLocal(f);_b.copy(l.th.position).applyQuaternion(H.quaternion);const hx=H.position.x+_b.x,d=Math.hypot(f.x-hx,f.z-H.position.z-_b.z),mx=Math.sqrt(Math.max(4,(l.L1+l.L2)**2*.985-d*d));const top=f.y+l.ank+mx-_b.y;over=Math.max(over,H.position.y-top)}
+  this.sink+=(over-this.sink)*Math.min(1,dt*(over>this.sink?22:7));H.position.y-=this.sink;
   H.updateMatrix();
   for(const l of this.legs){if(!l.th.visible)continue;if(this.y>.3){l.w.y=0;l.w.x=l.hx;l.w.z=l.hz}
    const A=_a.copy(l.w);A.y+=this.y;this.root.worldToLocal(A);A.y+=l.ank;_m2.copy(H.matrix).invert();A.applyMatrix4(_m2).sub(l.th.position);
    const D=clamp(A.length(),Math.abs(l.L1-l.L2)+.1,(l.L1+l.L2)*.999);A.setLength(D);_b.copy(A).normalize();
    const ca=clamp((l.L1*l.L1+D*D-l.L2*l.L2)/(2*l.L1*D),-1,1),al=l.L1*ca,h=l.L1*Math.sqrt(1-ca*ca);
    const pole=_v1.copy(l.pole);pole.addScaledVector(_b,-pole.dot(_b)).normalize();
-   const K=_v2.copy(_b).multiplyScalar(al).addScaledVector(pole,h),P0=l.pole;
-   limbQ(_q1,K,P0).multiply(l.r1);l.th.quaternion.copy(_q1);
-   limbQ(_q2,_v4.copy(A).sub(K),P0).multiply(l.r2);l.sh.quaternion.copy(_q1).invert().multiply(_q2);
+   const K=_v2.copy(_b).multiplyScalar(al).addScaledVector(pole,h),side=_v3.crossVectors(_b,pole).normalize();
+   limbQ(_q1,K,side).multiply(l.r1);l.th.quaternion.copy(_q1);
+   limbQ(_q2,_v4.copy(A).sub(K),side).multiply(l.r2);l.sh.quaternion.copy(_q1).invert().multiply(_q2);
    // keep the sole flat to the floor
    _q3.copy(H.quaternion).multiply(_q2).invert();l.ft.quaternion.copy(_q3).multiply(_q1.setFromEuler(_eu.set(l.tilt,l.yw,0,'YXZ')))}
   _eu.order='XYZ';n.torso.quaternion.copy(H.quaternion).invert().multiply(_q1.setFromEuler(_eu.set(pitch*1.1+Math.sin(t*2.1+.6)*.012*q,tw*1.1+S.swing.x*.1,lean*1.2-sway*.14)));
