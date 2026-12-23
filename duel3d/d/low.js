@@ -2512,7 +2512,14 @@ const DA=(()=>{const g=new T.Group();g.visible=false;S.add(g);
 const ROUNDS=window.SCROUNDS||[4];
 /* ---------- LOW: the round arenas, from simple shapes ----------
   One row per arena in LOWA keeps the original colours: sky, fog, floor, wall blocks, stands, lamp colours and sign. */
-const LOWA={3:{bg:0x3a1a2a,fog:0x8a4a30,hemi:[0xffb080,0x2a1408,.8],key:[0xffd0a0,1.7],floor:['#6b4a30','#3a2618','#8a6242'],wall:[0x8a2f26,0x3a6a72,0x91702f,0x5a5148,0x7a4a2c,0x2f5a58],stand:0x4a3024,crowd:[0xFF3DDC,0x3DF0FF,0xFFB347,0x8DFF9E,0xE8E8E8,0x6A5AFF,0xFF5A5A],lamp:[0xFF3DDC,0x3DF0FF,0xFF8A30],far:0x5a3024,dust:[.75,.55,.4]}};
+const LOWA={
+ 0:{bg:0x140a1c,fog:0x2a1420,hemi:[0xb08a78,0x2a120a,.8],key:[0xffe2c0,1.6],floor:['#4a3024','#2b1811','#6a4632'],wall:[0x8a4a22,0x5a4a44,0xc98a1a,0x3e3438],stand:0x3a2620,crowd:[0xFF3DDC,0x3DF0FF,0xFFB347,0x8DFF9E,0xE8E8E8,0x6A5AFF,0xFF5A5A],lamp:[0xFF8A30,0xFFB347,0xFF5A2A],far:0x3e2822,dust:[.62,.46,.36]},
+ 1:{bg:0x02040c,fog:0x0a1428,hemi:[0x9fc8ff,0x1a2438,.9],key:[0xeef6ff,1.5],floor:['#28405a','#1b2c42','#3a6a8f'],wall:[0xb4c0d0,0x8a98ac,0x2f6a8f,0xd8e0ea],stand:0x33425a,crowd:[0x3DF0FF,0xB070FF,0xE8E8E8,0x8DFF9E,0xFFB347],lamp:[0x3DF0FF,0xB070FF,0x7FF5FF],far:0x4a5a78,stars:1,dust:[.6,.64,.72]},
+ 2:{bg:0x0b0614,fog:0x2a1450,hemi:[0xa88aea,0x201028,.9],key:[0xe0d4ff,1.1],floor:['#352c48','#241c34','#5a4a7a'],wall:[0x4a3a6a,0x2f2a4a,0x6a2a5a,0x2a4a6a],stand:0x2c2146,crowd:[0xFF3DDC,0x3DF0FF,0xFFB347,0x8DFF9E,0xE8E8E8,0x6A5AFF],lamp:[0xFF3DDC,0x3DF0FF,0xFFB347],far:0x241a3a,win:1,dust:[.42,.4,.56]},
+ 3:{bg:0x3a1a2a,fog:0x8a4a30,hemi:[0xffb080,0x2a1408,.8],key:[0xffd0a0,1.7],floor:['#6b4a30','#3a2618','#8a6242'],wall:[0x8a2f26,0x3a6a72,0x91702f,0x5a5148,0x7a4a2c,0x2f5a58],stand:0x4a3024,crowd:[0xFF3DDC,0x3DF0FF,0xFFB347,0x8DFF9E,0xE8E8E8,0x6A5AFF,0xFF5A5A],lamp:[0xFF3DDC,0x3DF0FF,0xFF8A30],far:0x5a3024,dust:[.75,.55,.4]},
+ 4:{bg:0x06020e,fog:0x1a0a30,hemi:[0xa888ff,0x1a0a30,.9],key:[0xe8dcff,1.2],floor:['#2a2048','#4a2a7a','#1c3a6a'],wall:[0x2a2040,0x3a1a5a,0x1a1a2a],stand:0x261a3e,crowd:[0xFF3DDC,0x3DF0FF,0x8DFF9E,0xFFE070,0xB070FF],lamp:[0xFF3DDC,0x3DF0FF,0x8DFF9E],far:0x2a1450,win:1,dust:[.44,.36,.58]},
+ 5:{bg:0x16305a,fog:0x3a5a8a,hemi:[0xbfe0ff,0x24406a,.9],key:[0xf4faff,1.4],floor:['#4f86ae','#3d719a','#7ab2d6'],wall:[0xd8ecfa,0xa8cce4,0x8ab4d4,0xf0f8ff],stand:0x4a6a8a,crowd:[0xFF8AD0,0x3DF0FF,0xE8E8E8,0x8DFF9E,0xFFB347],lamp:[0x3DF0FF,0xFF8AD0,0xCFF4FF],far:0xa0d0ee,dust:[.86,.92,1]},
+ 6:{bg:0x03303e,fog:0x04465a,hemi:[0x8ae0ee,0x0a3a48,.9],key:[0xc8f8ff,1.4],floor:['#2f7a86','#246470','#4a9aa4'],wall:[0xa87a38,0x4a7a7c,0x8a5a3a,0x3a6a70],stand:0x1c5058,crowd:[0x8DFF9E,0xFF5AC8,0x3DF0FF,0xFFE08A,0xE8E8E8],lamp:[0x8DFF9E,0x3DF0FF,0xFF5AC8],far:0x1a6a74,dust:[.46,.62,.64]}};
 DA.round=(()=>{const FR=58,made={};let q=null,up=null,crowdT=0;
  const box=new T.BoxGeometry(1,1,1),flat=c=>new T.MeshStandardMaterial({color:c,roughness:.9,metalness:.1,flatShading:true});
  const make=i=>{const L=LOWA[i],g=new T.Group(),r=mulberry(77+i),d=new T.Object3D(),col=new T.Color(),pick=a=>a[r()*a.length|0];
@@ -2525,6 +2532,9 @@ DA.round=(()=>{const FR=58,made={};let q=null,up=null,crowdT=0;
   const crowd=ring(640,k=>{const s=k%7;return[r()*A2,62+s*2.5,4.5+s*1.7,1.1,1.5+r()*.6,.9,pick(L.crowd)]});
   ring(24,k=>[(k+.5)/24*A2,57,0,.7,10,.7,0x2a2430]);ring(24,k=>[(k+.5)/24*A2,57,9.6,2.2,1.6,2.2,L.lamp[k%3]],1);
   ring(26,k=>[k/26*A2+r()*.1,104+r()*30,-4,14+r()*14,24+r()*38,12,L.far,(r()-.5)*.14]);
+  // lit windows on the city and the club, stars round the station
+  if(L.win)ring(220,k=>{const q=pick(L.lamp);return[(k+r())/220*A2,102+r()*6,18+r()*26,1.6,1.1,.4,q]},1);
+  if(L.stars){const p=[];for(let k=0;k<500;k++){const a=r()*A2,e=r()*1.3;p.push(Math.sin(a)*Math.cos(e)*320,Math.sin(e)*320,Math.cos(a)*Math.cos(e)*320)}const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(p,3));g.add(new T.Points(ge,new T.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false})))}
   // name boards on four sides
   const bt=tex(512,96,(c,w,h)=>{c.fillStyle='#14101c';c.fillRect(0,0,w,h);c.strokeStyle='#'+col.setHex(L.lamp[1]).getHexString();c.lineWidth=8;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#'+col.setHex(L.lamp[2]).getHexString();c.font='900 50px Impact,Arial Black,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ARN[i],w/2,h/2+3,w-50)}),bm=new T.MeshBasicMaterial({map:bt,toneMapped:false,fog:false});
   for(let k=0;k<4;k++){const m=new T.Mesh(new T.PlaneGeometry(34,6.4),bm),a=k*Math.PI/2+.4;m.position.set(Math.sin(a)*79,20.5,Math.cos(a)*79);m.rotation.y=a+Math.PI;g.add(m)}
@@ -2701,6 +2711,12 @@ function duelDrive(dt,t){const Sm=DM.S,I=DM.my,J=1-I,rg=DM.rigs;fightClock+=dt;
  xh.quaternion.copy(cam.quaternion);xh.scale.setScalar(clamp(cam.position.distanceTo(xh.position)*.026,.8,1.8));
  playerMark.visible=false;
  const df=inDanger(Sm,I)?.35+.15*Math.sin(Sm.t*30):0;me.mats.hull.emissiveIntensity=df;NM.mat.userData.u.uFlash.value.setRGB(df*.13,df*.004,df*.008)}
+/* ---------- what the duel shares with solo (same site, same storage) ----------
+ Sound switch (sc_snd), and your mech and paint from the run saved in solo (sc_save, read only: a duel never writes a run and never touches its money). */
+sndOn=store.get('sc_snd')!=='0';
+{const s0=A.snd;A.snd=el=>{s0(el);store.set('sc_snd',sndOn?'1':'0')}}
+{let sv=null;try{sv=JSON.parse(store.get('sc_save')||'null')}catch(e){}
+ if(sv&&sv.v===2&&!(LK&&LK.state)){if(CHK.includes(sv.chassis))G.chassis=sv.chassis;if(sv.paint>=0&&sv.paint<PAINTS.length)G.paint=sv.paint|0;applyMyLoadout()}}
 /* ---------- duel: menu, HUD, result, start ---------- */
 {const st=document.createElement('style');st.textContent=`
 #s-dhud .dtop{position:absolute;left:0;right:0;top:max(6px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 54px 1fr;gap:6px;padding:0 8px;font:700 10px/1.3 var(--head);pointer-events:none}
@@ -2795,5 +2811,10 @@ if(NM&&NM.n)duelMenu();else{const t=setInterval(()=>{if(NM&&NM.n){clearInterval(
  // changing a pick in the lobby un-readies you and tells your friend
  for(const n of['dMe','dArena','dPaint']){const o=A[n];A[n]=function(el){if(NET.stage==='lobby'){NET.my.ready=false}const r=o.call(this,el);if(NET.stage==='lobby')netPick();return r}}}
 Object.assign(window.__sc,{NET,netMsg,netApply,netSnap,netGo})
+/* ---------- joined app: back to the front screen, and the front screen's two duel buttons ----------
+ duel/#friend goes straight to PLAY A FRIEND; duel/#practise goes to the practise screen with the computer (the Fight night screens' uFriend and uPrac when they exist). */
+A.home=()=>{if(NET.stage==='off'||confirm('Leave this duel?'))location.href='../'};
+{const want=/(^|[#&])friend(&|=|$)/.test(location.hash)?'friend':/(^|[#&])practise(&|=|$)/.test(location.hash)?'practise':'';
+ if(want){let n=0;const t=setInterval(()=>{if(NM&&NM.n&&(window.ML||++n>40)&&(want==='practise'||A.nStart)){clearInterval(t);setTimeout(()=>{if(want==='friend')(A.uFriend||A.nStart)();else if(A.uPrac)A.uPrac()},250)}},150)}}
 
 }

@@ -2229,11 +2229,12 @@ const LIVE=(()=>{let items=[];const g=new T.Group();PLACE.g.add(g);
  return{g,build(q){g.children.slice().forEach(c=>{g.remove(c);c.traverse(o=>{if(o.geometry&&o.geometry!==BEAMG)o.geometry.dispose()})});items=(q.live||[]).map(o=>K[o.k](o)).filter(Boolean);tk=99},
   step(dt,t){tk+=dt;const q=PLACE.info;if(tk>(q.eq?.1:.25)&&items.some(i=>i.lap)){tk=0;draw(t,q)}for(const i of items)if(i.step)i.step(dt,t)}}})();
 /* ---------- wet floors: the fighters are drawn once more, upside down and faint, under the ground ---------- */
+/* in the duel only your own mech has a reflection: the camera is further back and the arena costs more to draw */
 const MIR=(()=>{const list=new Map(),flip=new T.Matrix4().makeScale(1,-1,1);
  const mats=new Map(),mk=r=>{const m=new T.ShaderMaterial({uniforms:{m:{value:r.map},k:{value:.3}},transparent:true,side:T.DoubleSide,vertexShader:'attribute vec3 aP;varying vec2 u;varying vec3 c;varying float h,g;void main(){u=uv;c=color;g=aP.z;vec4 w=modelMatrix*vec4(position,1.);h=-w.y;gl_Position=projectionMatrix*viewMatrix*w;}',vertexColors:true,
   fragmentShader:'uniform sampler2D m;uniform float k;varying vec2 u;varying vec3 c;varying float h,g;void main(){if(h<0.)discard;vec3 q=texture2D(m,u).rgb;vec3 o=mix(c,vec3(.05),q.b*.5)*q.r*(g>.5?1.4:.5);gl_FragColor=vec4(pow(o,vec3(.4545)),k*exp(-h*.11));}'});return m};
  const root=new T.Group();root.matrixAutoUpdate=false;S.add(root);
- return{step(){const k=LOOK.sharp?PLACE.info.wet||0:0;let used=new Set();if(k>0&&mode==='fight')for(const r of[NM,NR]){if(!r||!r.root.visible)continue;r.root.updateMatrixWorld(true);(function go(o){if(!o.visible||o.userData.decal)return;if(o.isMesh){let q=list.get(o);if(!q){let mt=mats.get(o.material);if(!mt)mats.set(o.material,mt=mk(o.material));q=new T.Mesh(o.geometry,mt);q.matrixAutoUpdate=false;q.frustumCulled=false;q.renderOrder=.5;list.set(o,q);root.add(q)}q.material.uniforms.k.value=k;q.matrix.multiplyMatrices(flip,o.matrixWorld);used.add(o)}o.children.forEach(go)})(r.root)}
+ return{step(){const k=LOOK.sharp?PLACE.info.wet||0:0;let used=new Set();if(k>0&&mode==='fight')for(const r of F&&F.duel?[NM]:[NM,NR]){if(!r||!r.root.visible)continue;r.root.updateMatrixWorld(true);(function go(o){if(!o.visible||o.userData.decal)return;if(o.isMesh){let q=list.get(o);if(!q){let mt=mats.get(o.material);if(!mt)mats.set(o.material,mt=mk(o.material));q=new T.Mesh(o.geometry,mt);q.matrixAutoUpdate=false;q.frustumCulled=false;q.renderOrder=.5;list.set(o,q);root.add(q)}q.material.uniforms.k.value=k;q.matrix.multiplyMatrices(flip,o.matrixWorld);used.add(o)}o.children.forEach(go)})(r.root)}
   for(const[o,q]of list)if(!used.has(o)){root.remove(q);list.delete(o)}}}})();
 /* ---------- garage: the camera stays put in the workshop and the mech turns on its stand ---------- */
 /* boss entrance: stand back far enough to see how big it is */
@@ -2725,6 +2726,12 @@ function duelDrive(dt,t){const Sm=DM.S,I=DM.my,J=1-I,rg=DM.rigs;fightClock+=dt;
  xh.quaternion.copy(cam.quaternion);xh.scale.setScalar(clamp(cam.position.distanceTo(xh.position)*.026,.8,1.8));
  playerMark.visible=false;
  const df=inDanger(Sm,I)?.35+.15*Math.sin(Sm.t*30):0;me.mats.hull.emissiveIntensity=df;NM.mat.userData.u.uFlash.value.setRGB(df*.13,df*.004,df*.008)}
+/* ---------- what the duel shares with solo (same site, same storage) ----------
+ Sound switch (sc_snd), and your mech and paint from the run saved in solo (sc_save, read only: a duel never writes a run and never touches its money). */
+sndOn=store.get('sc_snd')!=='0';
+{const s0=A.snd;A.snd=el=>{s0(el);store.set('sc_snd',sndOn?'1':'0')}}
+{let sv=null;try{sv=JSON.parse(store.get('sc_save')||'null')}catch(e){}
+ if(sv&&sv.v===2&&!(LK&&LK.state)){if(CHK.includes(sv.chassis))G.chassis=sv.chassis;if(sv.paint>=0&&sv.paint<PAINTS.length)G.paint=sv.paint|0;applyMyLoadout()}}
 /* ---------- duel: menu, HUD, result, start ---------- */
 {const st=document.createElement('style');st.textContent=`
 #s-dhud .dtop{position:absolute;left:0;right:0;top:max(6px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 54px 1fr;gap:6px;padding:0 8px;font:700 10px/1.3 var(--head);pointer-events:none}
@@ -2819,5 +2826,10 @@ if(NM&&NM.n)duelMenu();else{const t=setInterval(()=>{if(NM&&NM.n){clearInterval(
  // changing a pick in the lobby un-readies you and tells your friend
  for(const n of['dMe','dArena','dPaint']){const o=A[n];A[n]=function(el){if(NET.stage==='lobby'){NET.my.ready=false}const r=o.call(this,el);if(NET.stage==='lobby')netPick();return r}}}
 Object.assign(window.__sc,{NET,netMsg,netApply,netSnap,netGo})
+/* ---------- joined app: back to the front screen, and the front screen's two duel buttons ----------
+ duel/#friend goes straight to PLAY A FRIEND; duel/#practise goes to the practise screen with the computer (the Fight night screens' uFriend and uPrac when they exist). */
+A.home=()=>{if(NET.stage==='off'||confirm('Leave this duel?'))location.href='../'};
+{const want=/(^|[#&])friend(&|=|$)/.test(location.hash)?'friend':/(^|[#&])practise(&|=|$)/.test(location.hash)?'practise':'';
+ if(want){let n=0;const t=setInterval(()=>{if(NM&&NM.n&&(window.ML||++n>40)&&(want==='practise'||A.nStart)){clearInterval(t);setTimeout(()=>{if(want==='friend')(A.uFriend||A.nStart)();else if(A.uPrac)A.uPrac()},250)}},150)}}
 
 }
