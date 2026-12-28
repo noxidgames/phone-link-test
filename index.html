@@ -18,7 +18,7 @@ bd.innerHTML='<div id="k"><div><h1>Scrap Capital</h1><p>Private test. Type the p
 root.appendChild(bd);
 var f=d.getElementById('f'),c=d.getElementById('c'),m=d.getElementById('m');
 f.onsubmit=function(ev){ev.preventDefault();var v=c.value.replace(/^\s+|\s+$/g,'');m.textContent='Checking...';
-setTimeout(function(){if(stretch(v)===H){try{localStorage.setItem(K,H)}catch(e){}location.reload()}else{fails++;m.textContent=fails>4?'Wrong code. Ask Chris for it.':'Wrong code. Try again.';c.value='';c.focus()}},30)};
+setTimeout(function(){if(stretch(v)===H){try{localStorage.setItem(K,H)}catch(e){}location.reload()}else{fails++;m.textContent=fails>4?'Wrong code. Ask whoever sent you the link.':'Wrong code. Try again.';c.value='';c.focus()}},30)};
 setTimeout(function(){c.focus()},50)}
 if(d.body||root.firstChild)show();else d.addEventListener('DOMContentLoaded',show);
 })();</script><meta charset="utf-8">
